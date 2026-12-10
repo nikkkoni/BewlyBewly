@@ -1,3 +1,11 @@
+import {
+  clamp,
+  type GlassEdges,
+  smoothedGradient,
+  surfaceDistance,
+  validateGlassDimensions,
+} from './liquidGlassOptics'
+
 interface FilterRect {
   x: number
   y: number
@@ -15,36 +23,38 @@ export interface GlassOffsetGroup extends FilterRect {
 }
 
 /**
- * Approximate glassLens.ts's rounded lens with Firefox's accelerated feOffset.
+ * Approximate glassLens.ts's rounded bevel with Firefox's accelerated feOffset.
  * feImage/feDisplacementMap force a software fallback that backdrop-filter skips.
- * Keeping the graph native lets APZ scroll the background without JS sampling.
+ * Keeping the graph native (<= 44 patches) lets APZ scroll without JS sampling.
  */
-export function createFirefoxGlassFilter(width: number, height: number, cornerRadius: number): GlassOffsetGroup[] {
-  if (![width, height, cornerRadius].every(Number.isFinite) || width <= 0 || height <= 0)
-    throw new RangeError('A glass lens needs finite positive dimensions')
+export function createFirefoxGlassFilter(
+  width: number,
+  height: number,
+  cornerRadius: number,
+  edges: GlassEdges = 'all',
+): GlassOffsetGroup[] {
+  validateGlassDimensions(width, height, cornerRadius)
 
-  const radius = Math.max(0, Math.min(cornerRadius, width / 2, height / 2))
-  const bevel = Math.min(18, radius || 8, width / 2, height / 2)
-  const corner = Math.min(Math.max(radius, bevel), width / 2, height / 2)
+  const halfW = width / 2
+  const halfH = height / 2
+  const radius = edges === 'bottom' ? 0 : clamp(cornerRadius, 0, Math.min(halfW, halfH))
+  const bevel = edges === 'bottom'
+    ? Math.min(18, height * 0.45)
+    : Math.min(18, radius || 8, halfW, halfH)
+  const corner = Math.min(Math.max(radius, bevel), halfW, halfH)
 
   function offset(x: number, y: number) {
-    const px = x - width / 2
-    const py = y - height / 2
-    const qx = Math.abs(px) - width / 2 + radius
-    const qy = Math.abs(py) - height / 2 + radius
-    const ox = Math.max(qx, 0)
-    const oy = Math.max(qy, 0)
-    const length = Math.hypot(ox, oy)
-    const distance = length + Math.min(Math.max(qx, qy), 0) - radius
-    if (distance >= 0 || distance <= -bevel)
+    const px = x - halfW
+    const py = y - halfH
+    const distance = surfaceDistance(px, py, halfW, halfH, radius, edges)
+    if (distance >= 0 || distance <= -bevel || bevel <= 0)
       return { dx: 0, dy: 0 }
 
-    const nx = length > 0 ? ox / length * Math.sign(px) : qx > qy ? Math.sign(px) : 0
-    const ny = length > 0 ? oy / length * Math.sign(py) : qx > qy ? 0 : Math.sign(py)
-    const t = -distance / bevel
-    // feOffset moves the output; displacement maps move the sample, so the sign is reversed.
-    const bend = Math.sin(Math.PI * t) * (1 - t) ** 0.35 / 2
-    return { dx: nx * bend, dy: ny * bend }
+    const way = smoothedGradient(px, py, halfW, halfH, radius, bevel, edges)
+    const u = clamp(-distance / bevel, 0, 1)
+    // feOffset moves the output while displacement maps shift the sample, so sign follows outward normal.
+    const bend = (1 - Math.sqrt(Math.max(0, (2 - u) * u))) * 0.5
+    return { dx: way.x * bend, dy: way.y * bend }
   }
 
   function build(cornerSteps: number) {
@@ -66,6 +76,11 @@ export function createFirefoxGlassFilter(width: number, height: number, cornerRa
     }
 
     const steps = Math.min(6, Math.max(1, Math.ceil(bevel)))
+    if (edges === 'bottom') {
+      add(0, height - bevel, width, bevel, 1, steps)
+      return groups
+    }
+
     add(corner, 0, width - corner * 2, bevel, 1, steps)
     add(corner, height - bevel, width - corner * 2, bevel, 1, steps)
     add(0, corner, bevel, height - corner * 2, steps, 1)

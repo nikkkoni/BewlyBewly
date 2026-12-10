@@ -1,42 +1,63 @@
-// Continuous circle bevel and B-channel glint adapted from Amir Abushanab's
-// liquid-glass-js. SDF normals and a neutral reading area follow LiquidGlassJS.
-// See THIRD_PARTY_NOTICES.md for the pinned sources and MIT licenses.
+// Continuous circle bevel and B-channel glint reusing the shared smoothed-corner
+// SDF field from liquidGlassOptics.ts (adapted from Amir Abushanab's liquid-glass-js
+// and bilalgursen/liquid-glass v3.2.11, MIT). See THIRD_PARTY_NOTICES.md.
+
 import type { GlassLensMap } from './glassLens'
+import {
+  clamp,
+  computeMapDimensions,
+  encodeSymmetricChannel,
+  type GlassEdges,
+  smoothedGradient,
+  surfaceDistance,
+} from './liquidGlassOptics'
 
-export function createCurvedGlassLensMap(width: number, height: number, cornerRadius: number): GlassLensMap {
-  if (![width, height, cornerRadius].every(Number.isFinite) || width <= 0 || height <= 0)
-    throw new RangeError('A glass lens needs finite positive dimensions')
+export interface CurvedGlassLensOptions {
+  bevel?: number
+  edges?: GlassEdges
+}
 
-  const ratio = Math.min(1, 1536 / Math.max(width, height), Math.sqrt(180000 / (width * height)))
-  const mapWidth = Math.max(1, Math.round(width * ratio))
-  const mapHeight = Math.max(1, Math.round(height * ratio))
-  const radius = Math.max(0, Math.min(cornerRadius, width / 2, height / 2))
-  const band = Math.min(18, Math.max(8, radius * 0.65), width / 2, height / 2)
+export function createCurvedGlassLensMap(
+  width: number,
+  height: number,
+  cornerRadius: number,
+  options: CurvedGlassLensOptions = {},
+): GlassLensMap {
+  const { mapWidth, mapHeight } = computeMapDimensions(width, height, cornerRadius)
+  const edges = options.edges ?? 'all'
+  const halfW = width / 2
+  const halfH = height / 2
+  const radius = edges === 'bottom' ? 0 : clamp(cornerRadius, 0, Math.min(halfW, halfH))
+  const defaultBand = Math.min(18, Math.max(8, radius * 0.65), halfW, halfH)
+  const band = options.bevel !== undefined && Number.isFinite(options.bevel) && options.bevel > 0
+    ? Math.min(24, options.bevel, edges === 'bottom' ? height * 0.45 : Math.min(halfW, halfH))
+    : defaultBand
   const pixels = new Uint8ClampedArray(mapWidth * mapHeight * 4)
 
   for (let y = 0; y < mapHeight; y++) {
+    const py = (y + 0.5) * height / mapHeight - halfH
     for (let x = 0; x < mapWidth; x++) {
-      const px = (x + 0.5) * width / mapWidth - width / 2
-      const py = (y + 0.5) * height / mapHeight - height / 2
-      const qx = Math.abs(px) - width / 2 + radius
-      const qy = Math.abs(py) - height / 2 + radius
-      const ox = Math.max(qx, 0)
-      const oy = Math.max(qy, 0)
-      const length = Math.hypot(ox, oy)
-      const distance = length + Math.min(Math.max(qx, qy), 0) - radius
-      const nx = length > 0 ? ox / length * Math.sign(px) : qx > qy ? Math.sign(px) : 0
-      const ny = length > 0 ? oy / length * Math.sign(py) : qx > qy ? 0 : Math.sign(py)
-      const t = Math.max(0, Math.min(1, 1 + distance / band))
+      const px = (x + 0.5) * width / mapWidth - halfW
+      const distance = surfaceDistance(px, py, halfW, halfH, radius, edges)
+      const i = (y * mapWidth + x) * 4
+      if (distance >= 0 || band <= 0 || -distance >= band) {
+        pixels[i] = 128
+        pixels[i + 1] = 128
+        pixels[i + 2] = 128
+        pixels[i + 3] = 255
+        continue
+      }
+      const way = smoothedGradient(px, py, halfW, halfH, radius, band, edges)
+      const t = clamp(1 + distance / band, 0, 1)
       // Quarter-circle compression peaks at the rim and fades continuously to
       // zero at the inside of the bevel, without bending the panel's center.
-      const bend = distance < 0 ? 1 - Math.sqrt(1 - t * t) : 0
-      const light = Math.abs((nx + ny) * Math.SQRT1_2) ** 1.5
-      const rim = distance < 0 ? Math.max(0, 1 + distance / 3) ** 1.5 : 0
+      const bend = 1 - Math.sqrt(Math.max(0, 1 - t * t))
+      const light = Math.abs((way.x + way.y) * Math.SQRT1_2) ** 1.5
+      const rim = Math.max(0, 1 + distance / 3) ** 1.5
       const specular = (0.42 * rim + 0.06 * bend) * light
-      const i = (y * mapWidth + x) * 4
-      pixels[i] = 128 - nx * bend * 127
-      pixels[i + 1] = 128 - ny * bend * 127
-      pixels[i + 2] = 128 + specular * 127
+      pixels[i] = encodeSymmetricChannel(-way.x * bend)
+      pixels[i + 1] = encodeSymmetricChannel(-way.y * bend)
+      pixels[i + 2] = encodeSymmetricChannel(specular)
       pixels[i + 3] = 255
     }
   }

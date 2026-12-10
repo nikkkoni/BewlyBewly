@@ -6,7 +6,7 @@ import { createApp, h, KeepAlive, nextTick, ref } from 'vue'
 import LiquidGlass from '../components/LiquidGlass.vue'
 import { settings } from '../logic'
 import { observeFirefoxGlass, supportsFirefoxGlass } from '../utils/firefoxGlass'
-import { glassLensDataUrl } from '../utils/glassLens'
+import { glassLensDataUrl, glassShadingDataUrl } from '../utils/glassLens'
 
 vi.mock('../logic', async () => {
   const { ref } = await import('vue')
@@ -18,6 +18,7 @@ vi.mock('../utils/firefoxGlass', () => ({
 }))
 vi.mock('../utils/glassLens', () => ({
   glassLensDataUrl: vi.fn(() => 'data:image/png;base64,AA=='),
+  glassShadingDataUrl: vi.fn(() => 'data:image/png;base64,BB=='),
 }))
 
 const frames = new Map<number, FrameRequestCallback>()
@@ -35,6 +36,7 @@ beforeEach(() => {
   nextFrame = 0
   settings.value.firefoxPreferScrollSync = false
   Reflect.deleteProperty(settings.value, 'firefoxWebGL')
+  document.documentElement.classList.remove('dark')
   vi.mocked(supportsFirefoxGlass).mockReturnValue(true)
   vi.mocked(observeFirefoxGlass).mockImplementation((_element, publish) => {
     publish([{ id: 'test-scene', backgroundImage: 'none', backgroundPosition: '0px 0px', backgroundSize: '300px 100px', clipPath: 'none' }])
@@ -69,6 +71,7 @@ afterEach(() => {
   app?.unmount()
   app = undefined
   host.remove()
+  document.documentElement.classList.remove('dark')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -83,8 +86,8 @@ async function settle() {
   await nextTick()
 }
 
-async function mountGlass() {
-  const props = ref({ disabled: false, reduced: false })
+async function mountGlass(initialProps: Record<string, any> = {}) {
+  const props = ref<Record<string, any>>({ disabled: false, reduced: false, ...initialProps })
   const visible = ref(true)
   app = createApp({
     render: () => h('section', [h(KeepAlive, null, {
@@ -112,9 +115,16 @@ describe('retained liquid glass renderers', () => {
       Object.assign(settings.value, { firefoxWebGL: legacy })
     await mountGlass()
     expect(glass().dataset.refraction).toBe('firefox')
+    expect(glass().dataset.glassVariant).toBe('chrome')
+    expect(glass().dataset.glassMode).toBe('refract')
     expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(3)
     expect(glass().querySelector('.lens-source')).not.toBeNull()
-    expect(glassLensDataUrl).toHaveBeenCalledWith(300, 100, 24, true)
+    expect(glassLensDataUrl).toHaveBeenCalledWith(300, 100, 24, {
+      curved: true,
+      bendMode: 'bezel',
+      bevel: 22,
+      edges: 'all',
+    })
     expect(glass().querySelector('canvas, .lens-webgl')).toBeNull()
   })
 
@@ -124,6 +134,7 @@ describe('retained liquid glass renderers', () => {
     settings.value.firefoxPreferScrollSync = true
     await mountGlass()
     expect(glass().dataset.refraction).toBe('firefox-native')
+    expect(glass().dataset.glassMode).toBe('refract')
     expect(glass().querySelectorAll('feOffset').length).toBeGreaterThan(0)
     expect(glass().querySelector('.lens-source, feDisplacementMap')).toBeNull()
     expect(observeFirefoxGlass).not.toHaveBeenCalled()
@@ -158,32 +169,64 @@ describe('retained liquid glass renderers', () => {
   })
 
   it.each([
-    ['Firefox/131.0', true, true, 'firefox'],
-    ['Firefox/157.0', false, false, 'firefox-native'],
-    ['Firefox/131.0', false, true, 'fallback'],
-    ['Version/18.0 Safari/605.1', false, true, 'fallback'],
-    ['Chrome/140.0 CriOS/140.0', false, true, 'fallback'],
-  ] as const)('retains capability fallback for %s (live=%s, sync=%s)', async (agent, live, sync, expected) => {
+    ['Firefox/131.0', true, true, 'firefox', 'refract'],
+    ['Firefox/157.0', false, false, 'firefox-native', 'refract'],
+    ['Firefox/131.0', false, true, 'fallback', 'frost'],
+    ['Version/18.0 Safari/605.1', false, true, 'fallback', 'frost'],
+    ['Chrome/140.0 CriOS/140.0', false, true, 'fallback', 'frost'],
+  ] as const)('retains capability fallback for %s (live=%s, sync=%s)', async (agent, live, sync, expected, expectedMode) => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 ${agent}`)
     vi.mocked(supportsFirefoxGlass).mockReturnValue(live)
     settings.value.firefoxPreferScrollSync = sync
     await mountGlass()
     expect(glass().dataset.refraction).toBe(expected)
+    expect(glass().dataset.glassMode).toBe(expectedMode)
   })
 
-  it.each(['Chrome/140.0', 'Edg/140.0'])('keeps the Chromium SVG pipeline for %s', async (agent) => {
+  it.each(['Chrome/140.0', 'Edg/140.0'])('keeps Chromium SVG pipeline and drops to single-pass when reduced for %s', async (agent) => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 ${agent}`)
     vi.mocked(supportsFirefoxGlass).mockReturnValue(false)
     Object.assign(settings.value, { firefoxWebGL: true, firefoxPreferScrollSync: true })
     const { props } = await mountGlass()
     expect(glass().dataset.refraction).toBe('svg')
-    expect(glassLensDataUrl).toHaveBeenCalledWith(300, 100, 24, false)
+    expect(glass().dataset.glassMode).toBe('refract')
+    expect(glass().querySelector('filter')?.getAttribute('color-interpolation-filters')).toBe('sRGB')
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(3)
+    expect(glassLensDataUrl).toHaveBeenCalledWith(300, 100, 24, {
+      curved: false,
+      bendMode: 'bezel',
+      bevel: 22,
+      edges: 'all',
+    })
     props.value.reduced = true
     settings.value.firefoxPreferScrollSync = false
     await settle()
     expect(glass().dataset.refraction).toBe('svg')
-    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(3)
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(1)
     expect(observeFirefoxGlass).not.toHaveBeenCalled()
+  })
+
+  it('applies variant presets, achromatic single-pass filters, explicit overrides, bottom edges, interactive light, and dark sync', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Chrome/140.0')
+    vi.mocked(supportsFirefoxGlass).mockReturnValue(false)
+    const { props } = await mountGlass({ variant: 'modal', interactive: true })
+    expect(glass().dataset.glassVariant).toBe('modal')
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(1)
+    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('26')
+    expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('12')
+    expect(glass().querySelector('.lens-press-light')).not.toBeNull()
+    expect(glassShadingDataUrl).toHaveBeenLastCalledWith(300, 100, 24, expect.objectContaining({ theme: 'light', variant: 'modal' }))
+
+    props.value.strength = 19
+    props.value.frost = 4
+    props.value.edges = 'bottom'
+    document.documentElement.classList.add('dark')
+    await settle()
+    expect(glass().classList.contains('is-bottom-edge')).toBe(true)
+    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('19')
+    expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('4')
+    expect(glassLensDataUrl).toHaveBeenLastCalledWith(300, 100, 0, expect.objectContaining({ edges: 'bottom' }))
+    expect(glassShadingDataUrl).toHaveBeenLastCalledWith(300, 100, 0, expect.objectContaining({ theme: 'dark', edges: 'bottom' }))
   })
 
   it('keeps reduced SVG, disabled glass and reduced transparency behavior', async () => {
@@ -191,18 +234,21 @@ describe('retained liquid glass renderers', () => {
     props.value.reduced = true
     await settle()
     expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(1)
-    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('14')
+    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('13')
     props.value.disabled = true
     await settle()
     expect(glass().classList.contains('is-opaque')).toBe(true)
     expect(glass().dataset.refraction).toBe('fallback')
+    expect(glass().dataset.glassMode).toBe('solid')
     expect(sceneStops[0]).toHaveBeenCalledTimes(1)
     props.value.disabled = false
     await settle()
     expect(glass().dataset.refraction).toBe('firefox')
+    expect(glass().dataset.glassMode).toBe('refract')
     changeMedia('(prefers-reduced-transparency: reduce)', true)
     await settle()
     expect(glass().dataset.refraction).toBe('fallback')
+    expect(glass().dataset.glassMode).toBe('solid')
     expect(sceneStops[1]).toHaveBeenCalledTimes(1)
     changeMedia('(prefers-reduced-transparency: reduce)', false)
     await settle()
