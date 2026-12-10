@@ -140,12 +140,8 @@ defineExpose({
   <div
     class="bew-glass-surface"
     h="[calc(100vh-100px)]" max-h-500px important-overflow-y-overlay
-    bg="$bew-elevated"
     w="450px"
     rounded="$bew-radius"
-    pos="relative"
-    shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-3)]"
-    border="1 $bew-border-color"
   >
     <!-- top bar -->
     <header
@@ -154,6 +150,7 @@ defineExpose({
       pos="sticky top-0 left-0"
       w="full"
       h-50px
+      border-b="1 $bew-glass-border"
       z="2"
     >
       <h3 cursor="pointer" font-600 @click="scrollToTop(favoriteVideosWrap)">
@@ -182,16 +179,17 @@ defineExpose({
       <aside
         pos="sticky top-50px left-0"
         w="140px" h-full overflow="y-auto"
-        flex="shrink-0" bg="$bew-fill-1"
+        flex="shrink-0" bg="$bew-glass-surface-subtle-bg"
+        border-r="1 $bew-glass-border"
       >
         <ul grid="~ cols-1">
           <li
             v-for="item in favoriteCategories"
             :key="item.id"
+            class="category-item"
             :class="activatedMediaId === item.id ? 'activated-category' : ''"
             p="y-2 x-6"
             cursor="pointer"
-            transition="~ duration-300"
             @click="changeCategory(item)"
           >
             {{ item.title }}
@@ -212,7 +210,6 @@ defineExpose({
         <Loading
           v-if="isLoading && favoriteResources.length === 0"
           pos="absolute left-0"
-          bg="$bew-content"
           z="1"
           w="full"
           h="full"
@@ -236,10 +233,10 @@ defineExpose({
             :href="isMusic(item) ? `https://www.bilibili.com/audio/au${item.id}` : `//www.bilibili.com/video/${item.bvid}`"
             type="topBar"
             hover:bg="$bew-fill-2"
-            rounded="$bew-radius"
+            hover:shadow="[var(--bew-shadow-edge-glow-1)]"
+            rounded="10px"
             m="last:b-4" p="2"
-            class="group"
-            transition="~ duration-300"
+            class="group popup-row"
           >
             <section flex="~ gap-4" item-start>
               <div
@@ -300,7 +297,25 @@ defineExpose({
 </template>
 
 <style lang="scss" scoped>
+.category-item {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover:not(.activated-category) {
+    background-color: var(--bew-fill-1);
+  }
+}
+
 .activated-category {
   --uno: "bg-$bew-theme-color text-white";
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, transparent 52%, rgb(0 0 0 / 10%) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%);
+}
+
+.popup-row {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 </style>

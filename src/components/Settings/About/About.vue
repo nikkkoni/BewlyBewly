@@ -168,8 +168,8 @@ async function checkGitHubRelease() {
       </section>
 
       <section
-        style="box-shadow: var(--bew-shadow-1), var(--bew-shadow-edge-glow-1);"
-        mt-6 p-4 bg="$bew-fill-alt" rounded="$bew-radius"
+        class="bew-glass-surface--subtle"
+        mt-6 p-4 rounded="$bew-radius"
         flex="~ col items-center gap-6"
       >
         <section w-full>

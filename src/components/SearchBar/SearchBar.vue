@@ -219,7 +219,13 @@ async function handleClearSearchHistory() {
       flex="~ items-center" pos="relative"
       h-inherit
     >
-      <LiquidGlass v-if="!embedded" :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="22" />
+      <LiquidGlass
+        v-if="!embedded"
+        variant="search"
+        interactive
+        :disabled="settings.disableFrostedGlass"
+        :reduced="settings.reduceFrostedGlassBlur"
+      />
       <Transition name="focus-character">
         <img
           v-show="focusedCharacter && isFocus" :src="focusedCharacter"
@@ -231,12 +237,9 @@ async function handleClearSearchHistory() {
         ref="keywordRef"
         v-model="keyword"
         class="group"
-        rounded="60px focus:$bew-radius"
         p="l-6 r-18 y-3"
         h-inherit
         text="$b-search-bar-normal-text-color group-focus-within:$b-search-bar-focus-text-color group-hover:$b-search-bar-hover-text-color"
-        un-border="1 solid $bew-border-color focus:$bew-theme-color"
-        transition="all duration-300"
         type="text"
         @focus="isFocus = true"
         @input="handleInput"
@@ -247,8 +250,8 @@ async function handleClearSearchHistory() {
       >
       <button
         v-if="isFocus && keyword"
-        pos="absolute right-12" bg="$bew-fill-1 hover:$bew-fill-2" text="xs" rounded-10
-        p-1
+        pos="absolute right-12" z-1 bg="$bew-fill-1 hover:$bew-fill-2" text="xs" rounded-10
+        p-1 transition-colors duration-200
         flex="~ items-center justify-between"
         @click="keyword = ''"
       >
@@ -259,13 +262,14 @@ async function handleClearSearchHistory() {
         p-2
         rounded-full
         text="lg leading-0 $b-search-bar-normal-icon-color group-hover:$b-search-bar-hover-icon-color group-focus-within:$b-search-bar-focus-icon-color"
-        transition="all duration-300"
+        transition="all duration-200"
         border-none
         outline-none
         pos="absolute right-6px"
+        z-1
         bg="hover:$bew-fill-2"
         filter="group-focus-within:~"
-        style="--un-drop-shadow: drop-shadow(0 0 6px var(--bew-theme-color))"
+        style="--un-drop-shadow: drop-shadow(0 0 4px var(--bew-theme-color-40))"
         @click="navigateToSearchResultPage(keyword)"
       >
         <div i-tabler:search block align-middle />
@@ -337,14 +341,22 @@ async function handleClearSearchHistory() {
   --uno: "text-$bew-theme-color not-italic";
 }
 
-.result-list-enter-active,
+.result-list-enter-active {
+  transition:
+    transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    opacity var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
 .result-list-leave-active {
-  --uno: "transition-all duration-300 ease-in-out";
+  transition:
+    transform var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 
 .result-list-enter-from,
 .result-list-leave-to {
-  --uno: "transform translate-y-4 opacity-0 scale-95";
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
 }
 
 .focus-character-enter-active,
@@ -373,9 +385,9 @@ async function handleClearSearchHistory() {
 }
 
 #search-wrap {
-  --b-search-bar-normal-color: var(--bew-content);
-  --b-search-bar-hover-color: var(--bew-glass-hover);
-  --b-search-bar-focus-color: var(--bew-elevated);
+  --b-search-bar-normal-color: var(--bew-glass-track-bg);
+  --b-search-bar-hover-color: var(--bew-fill-1);
+  --b-search-bar-focus-color: var(--bew-glass-surface-subtle-bg);
 
   --b-search-bar-normal-icon-color: var(--bew-text-1);
   --b-search-bar-hover-icon-color: var(--bew-theme-color);
@@ -385,34 +397,34 @@ async function handleClearSearchHistory() {
   --b-search-bar-hover-text-color: var(--bew-text-1);
   --b-search-bar-focus-text-color: var(--bew-text-1);
 
-  @mixin card-content {
-    --uno: "text-base outline-none w-full transform-gpu border-1 border-$bew-border-color";
-    --uno: "shadow-[var(--bew-shadow-2),var(--bew-shadow-edge-glow-1)]";
-    background-color: var(--bew-glass-panel);
-    background-image: var(--bew-glass-rim);
-    border-color: var(--bew-glass-border);
-    -webkit-backdrop-filter: var(--bew-filter-glass-1);
-    backdrop-filter: var(--bew-filter-glass-1);
-  }
-
   .search-bar {
     border-radius: 24px;
+    transition:
+      box-shadow var(--bew-glass-tempo-in) var(--bew-glass-ease),
+      background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      border-color var(--bew-glass-tempo-out) var(--bew-glass-ease);
 
     input {
       position: relative;
+      z-index: 1;
       width: 100%;
       min-width: 0;
+      border: 0;
+      border-radius: inherit;
       outline: none;
       background: transparent;
-      border-color: transparent;
+      transition: color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+      &:focus-visible {
+        outline: none;
+      }
     }
 
-    &.focus input {
-      --uno: "border-$bew-theme-color rounded-24px";
+    &.focus,
+    &:focus-within {
       box-shadow:
-        0 0 0 2px var(--bew-theme-color-60),
-        var(--bew-shadow-2),
-        var(--bew-shadow-edge-glow-1);
+        0 0 0 1.5px var(--bew-theme-color-70),
+        0 0 0 4px var(--bew-theme-color-20);
     }
   }
 
@@ -421,31 +433,48 @@ async function handleClearSearchHistory() {
     height: 36px;
 
     .search-bar {
-      border-radius: 10px;
-      background: var(--bew-fill-1);
+      border-radius: 12px;
+      background-color: var(--b-search-bar-normal-color);
+      border: 1px solid var(--bew-glass-border);
+      box-shadow: var(--bew-glass-track-shadow);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+
+      &:hover {
+        background-color: var(--b-search-bar-hover-color);
+        border-color: color-mix(in srgb, var(--bew-glass-border) 70%, var(--bew-text-3));
+      }
 
       input {
         padding-block: 0;
         padding-left: 14px;
+        border: 0;
         border-radius: inherit;
-        border-color: transparent;
         box-shadow: none;
       }
 
-      &.focus input {
-        border-color: var(--bew-theme-color);
-        box-shadow: 0 0 0 1px var(--bew-theme-color);
+      &.focus,
+      &:focus-within {
+        background-color: var(--b-search-bar-focus-color);
+        border-color: var(--bew-theme-color-80);
+        box-shadow:
+          0 0 0 2px var(--bew-theme-color-20),
+          var(--bew-glass-track-shadow);
       }
     }
   }
 
+  // Defer glass material, rim ::after, border, and shadow to .bew-glass-surface.
   @mixin search-content {
-    @include card-content;
-    --uno: "p-2 mt-2 absolute rounded-$bew-radius hover:block";
+    --uno: "text-base outline-none w-full p-2 mt-2 absolute rounded-$bew-radius hover:block overflow-x-hidden";
   }
 
   @mixin search-content-item {
-    --uno: "px-4 py-2 w-full rounded-$bew-radius duration-300 cursor-pointer not-first:mt-1 tracking-wider hover:bg-$bew-fill-2";
+    --uno: "px-3.5 py-2 w-full rounded-10px cursor-pointer not-first:mt-1 tracking-wider hover:bg-$bew-fill-2 hover:shadow-[var(--bew-shadow-edge-glow-1)]";
+    transition:
+      background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      color var(--bew-glass-tempo-out) var(--bew-glass-ease);
   }
 
   #search-history {
@@ -460,8 +489,22 @@ async function handleClearSearchHistory() {
 
       .history-item-container {
         .history-item {
-          --uno: "relative cursor-pointer duration-300";
-          --uno: "py-2 px-6 bg-$bew-fill-1 hover:bg-$bew-theme-color-20 hover:text-$bew-theme-color rounded-$bew-radius-half";
+          --uno: "relative cursor-pointer py-1.5 px-4 rounded-full";
+          background-color: var(--bew-glass-surface-subtle-bg);
+          border: 1px solid var(--bew-glass-border);
+          transition:
+            background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+            border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+            color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+            box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+          &:hover,
+          &.active {
+            background-color: var(--bew-theme-color-20);
+            border-color: var(--bew-theme-color-40);
+            color: var(--bew-theme-color);
+            box-shadow: var(--bew-shadow-edge-glow-1);
+          }
         }
       }
     }
@@ -475,7 +518,7 @@ async function handleClearSearchHistory() {
       @include search-content-item;
 
       &.active {
-        --uno: "bg-$bew-fill-2 shadow-[var(--bew-shadow-1),var(--bew-shadow-edge-glow-1)]";
+        --uno: "bg-$bew-fill-2 shadow-[var(--bew-shadow-edge-glow-1)]";
       }
     }
   }

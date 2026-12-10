@@ -252,13 +252,20 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
       <div
         class="dock-content-inner"
       >
-        <LiquidGlass :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="30" />
+        <LiquidGlass
+          variant="chrome"
+          interactive
+          :disabled="settings.disableFrostedGlass"
+          :reduced="settings.reduceFrostedGlassBlur"
+        />
         <template v-for="dockItem in currentDockItems" :key="dockItem.page">
           <Tooltip :content="$t(dockItem.i18nKey)" :placement="tooltipPlacement">
             <button
               class="dock-item group"
               :class="{
                 'active': isDockItemActivated(dockItem),
+                'bew-glass-control--tinted': isDockItemActivated(dockItem) && !isDark,
+                'dock-item--light-lens': isDockItemActivated(dockItem) && isDark,
                 'inactive': hoveringDockItem.themeMode && isDark,
                 'disable-glowing-effect': settings.disableDockGlowingEffect,
               }"
@@ -358,7 +365,7 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
             <Transition name="fade">
               <button
                 v-if="key === 1 || key === 2 && !reachTop"
-                class="back-to-top-or-refresh-btn"
+                class="back-to-top-or-refresh-btn bew-glass-control bew-glass-control--pill bew-glass-control--floating"
                 :class="{
                   inactive: hoveringDockItem.themeMode && isDark,
                 }"
@@ -380,7 +387,7 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
         </template>
         <template v-else>
           <button
-            class="back-to-top-or-refresh-btn"
+            class="back-to-top-or-refresh-btn bew-glass-control bew-glass-control--pill bew-glass-control--floating"
             :class="{
               inactive: hoveringDockItem.themeMode && isDark,
             }"
@@ -466,18 +473,18 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
   }
 
   .divider {
-    --uno: "my-1 mx-3 h-3px bg-$bew-border-color rounded-4";
+    --uno: "my-1 mx-2.5 h-1px bg-$bew-glass-border rounded-full";
   }
 
   &.bottom .divider {
-    --uno: "w-3px h-auto my-3 mx-1";
+    --uno: "w-1px h-auto my-2.5 mx-1";
   }
 
   .dock-content-inner {
     --uno: "duration-300 ease-in-out transform-gpu";
     --uno: "relative p-2 m-2";
     --uno: "flex flex-col gap-2 shrink-0";
-    --uno: "rounded-full border-1 border-transparent";
+    --uno: "rounded-full";
 
     > :not(.bew-liquid-glass) {
       position: relative;
@@ -490,27 +497,28 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
   }
 
   .back-to-top-or-refresh-btn {
-    --uno: "transform active:important-scale-90 hover:scale-110";
+    --uno: "transform active:important-scale-92 hover:scale-108 cursor-pointer";
     --uno: "lg:w-45px w-35px lg:h-45px h-35px";
     --uno: "grid place-items-center";
-    --uno: "bg-$bew-glass-panel hover:bg-$bew-glass-hover";
-    --uno: "rounded-full shadow-$bew-shadow-2 border-1 border-$bew-border-color";
 
-    // Small utility buttons keep tint and rim without another backdrop pass.
-    // Filtering this button adds a costly moving-feed repaint in Firefox.
-    background-image: var(--bew-glass-rim);
+    // Small utility buttons keep molded floating glass rim without another backdrop pass.
+    // Filtering this button adds a costly moving-feed repaint while scrolling.
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     transition:
-      transform 300ms cubic-bezier(0.34, 2, 0.6, 1),
-      background 300ms ease,
-      color 300ms ease,
-      box-shadow 300ms ease,
-      opacity 600ms ease;
-    box-shadow: var(--bew-shadow-edge-glow-1), var(--bew-shadow-2);
+      transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1),
+      background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      opacity 450ms var(--bew-glass-ease);
+
+    &:hover {
+      background-color: var(--bew-glass-control-hover);
+    }
 
     &.active {
       --uno: "important-bg-$bew-theme-color-auto text-$bew-text-auto";
-      --uno: "shadow-$shadow-active dark:shadow-$shadow-dark";
-      --uno: "active:shadow-$shadow-active-active dark-active:shadow-$shadow-dark-active";
     }
 
     &.inactive {
@@ -524,44 +532,87 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
 }
 
 .dock-item {
-  --shadow-dark: 0 4px 30px 4px rgba(255, 255, 255, 0.6);
-  --shadow-active: 0 4px 30px var(--bew-theme-color-60);
-  --shadow-dark-active: 0 4px 20px rgba(255, 255, 255, 0.8);
-  --shadow-active-active: 0 4px 20px var(--bew-theme-color-80);
-
-  --uno: "relative transform active:important-scale-90 hover:scale-110";
+  --uno: "relative transform active:important-scale-92 hover:scale-108";
   --uno: "lg:w-45px w-35px";
   --uno: "lg:lh-45px lh-35px";
   --uno: "p-0 flex items-center justify-center";
-  --uno: "aspect-square relative";
+  --uno: "aspect-square";
   --uno: "leading-0";
-  --uno: "rounded-60px antialiased";
-  --uno: "bg-$bew-fill-alt hover:bg-$bew-fill-2 cursor-pointer";
-  --uno: "dark:bg-$bew-fill-1 dark-hover:bg-$bew-fill-4";
+  --uno: "rounded-full antialiased cursor-pointer";
+  --uno: "bg-$bew-fill-alt dark:bg-white/10";
+  --uno: "hover:bg-$bew-glass-control-hover dark-hover:bg-$bew-glass-control-hover";
 
-  box-shadow: var(--bew-shadow-edge-glow-1), var(--bew-shadow-1);
+  border: 1px solid var(--bew-glass-border);
+  box-shadow: var(--bew-shadow-edge-glow-1);
   transition:
-    transform 300ms cubic-bezier(0.34, 2, 0.6, 1),
-    background 300ms ease,
-    color 300ms ease,
-    box-shadow 600ms ease,
-    opacity 600ms ease;
+    transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    opacity 450ms var(--bew-glass-ease);
 
   &:hover {
-    box-shadow:
-      var(--bew-shadow-edge-glow-1),
-      0 0 0 2px var(--bew-fill-2),
-      var(--bew-shadow-2);
+    border-color: color-mix(in srgb, var(--bew-glass-border) 60%, rgb(255 255 255 / 48%));
+    box-shadow: var(--bew-glass-control-edge), var(--bew-shadow-1);
   }
 
   &.disable-glowing-effect {
-    box-shadow: var(--bew-shadow-edge-glow-1), var(--bew-shadow-1) !important;
+    box-shadow: var(--bew-shadow-edge-glow-1) !important;
   }
 
   &.active {
-    --uno: "important-bg-$bew-theme-color text-white !dark:bg-white !dark:text-black";
-    --uno: "shadow-$shadow-active dark:shadow-$shadow-dark";
-    --uno: "active:shadow-$shadow-active-active dark-active:shadow-$shadow-dark-active";
+    background-color: var(--bew-theme-color);
+    border-color: rgb(255 255 255 / 28%);
+    color: white;
+    box-shadow:
+      var(--bew-glass-control-edge-tinted),
+      0 6px 22px -2px var(--bew-theme-color-60);
+
+    &:active {
+      box-shadow:
+        var(--bew-glass-control-edge-tinted),
+        0 3px 14px -1px var(--bew-theme-color-80);
+    }
+
+    &.disable-glowing-effect {
+      box-shadow: var(--bew-glass-control-edge-tinted) !important;
+    }
+
+    &.dock-item--light-lens {
+      background-color: #f4f7fb;
+      background-image: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 100%) 0%,
+        rgb(242 246 252 / 94%) 54%,
+        rgb(218 225 236 / 96%) 100%
+      );
+      border-color: rgb(255 255 255 / 88%);
+      color: #0b0d12;
+      box-shadow:
+        inset 0 1.5px 0.75px rgb(255 255 255 / 100%),
+        inset 0 -2px 3px rgb(15 23 42 / 22%),
+        inset 0 0 0 1.5px rgb(255 255 255 / 62%),
+        0 6px 22px -4px rgb(255 255 255 / 44%),
+        0 8px 20px -6px rgb(0 0 0 / 48%);
+
+      &:active {
+        box-shadow:
+          inset 0 1.5px 0.75px rgb(255 255 255 / 100%),
+          inset 0 -2px 3px rgb(15 23 42 / 26%),
+          inset 0 0 0 1.5px rgb(255 255 255 / 68%),
+          0 4px 16px -2px rgb(255 255 255 / 56%),
+          0 4px 12px -4px rgb(0 0 0 / 52%);
+      }
+
+      &.disable-glowing-effect {
+        box-shadow:
+          inset 0 1.5px 0.75px rgb(255 255 255 / 100%),
+          inset 0 -2px 3px rgb(15 23 42 / 22%),
+          inset 0 0 0 1.5px rgb(255 255 255 / 62%),
+          var(--bew-shadow-2) !important;
+      }
+    }
   }
 
   &.inactive {

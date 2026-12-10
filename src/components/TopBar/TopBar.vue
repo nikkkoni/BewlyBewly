@@ -70,6 +70,8 @@ const isSearchPage = computed((): boolean => {
 
 // 當使用背景時，強制 icon 變白色用於區分背景
 const forceWhiteIcon = computed((): boolean => {
+  if (settings.value.disableFrostedGlass)
+    return false
   if (
     // 首頁使用原生 bilibili 首頁時由於原版有 banner，所以強制 icon 變白色用於區分背景
     (isHomePage() && settings.value.useOriginalBilibiliHomepage)
@@ -492,7 +494,13 @@ defineExpose({
       :class="{ 'hide': hideTopBar, 'force-white-icon': forceWhiteIcon }"
       :style="{ position: isTopBarFixed ? 'fixed' : 'absolute' }"
     >
-      <LiquidGlass class="top-bar-material" :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="18" :frost="0.8" />
+      <LiquidGlass
+        class="top-bar-material"
+        variant="chrome"
+        edges="bottom"
+        :disabled="settings.disableFrostedGlass"
+        :reduced="settings.reduceFrostedGlassBlur"
+      />
       <main
         max-w="$bew-page-max-width"
         flex="~ justify-between items-center gap-4"
@@ -561,11 +569,25 @@ defineExpose({
               class="search-bar"
               embedded
               :style="{
-                '--b-search-bar-normal-color': settings.disableFrostedGlass ? 'var(--bew-elevated)' : 'color-mix(in oklab, var(--bew-elevated-solid), transparent 60%)',
-                '--b-search-bar-hover-color': 'var(--bew-elevated-hover)',
-                '--b-search-bar-focus-color': 'var(--bew-elevated)',
+                '--b-search-bar-normal-color': settings.disableFrostedGlass
+                  ? 'var(--bew-elevated)'
+                  : forceWhiteIcon
+                    ? 'rgb(255 255 255 / 14%)'
+                    : 'var(--bew-glass-track-bg)',
+                '--b-search-bar-hover-color': settings.disableFrostedGlass
+                  ? 'var(--bew-elevated-hover)'
+                  : forceWhiteIcon
+                    ? 'rgb(255 255 255 / 22%)'
+                    : 'var(--bew-fill-1)',
+                '--b-search-bar-focus-color': settings.disableFrostedGlass
+                  ? 'var(--bew-elevated)'
+                  : forceWhiteIcon
+                    ? 'rgb(20 24 34 / 48%)'
+                    : 'var(--bew-glass-surface-subtle-bg)',
                 '--b-search-bar-normal-icon-color': forceWhiteIcon && !settings.disableFrostedGlass ? 'white' : 'var(--bew-text-1)',
                 '--b-search-bar-normal-text-color': forceWhiteIcon && !settings.disableFrostedGlass ? 'white' : 'var(--bew-text-1)',
+                '--b-search-bar-hover-text-color': forceWhiteIcon && !settings.disableFrostedGlass ? 'white' : 'var(--bew-text-1)',
+                '--b-search-bar-focus-text-color': forceWhiteIcon && !settings.disableFrostedGlass ? 'white' : 'var(--bew-text-1)',
               }"
             />
           </Transition>
@@ -892,7 +914,6 @@ defineExpose({
                   v-if="popupVisible.userPanel"
                   ref="avatarTransformer"
                   :user-info="userInfo"
-                  after:h="!0"
                   class="bew-popover"
                   pos="!left-auto !right-0" transform="!translate-x-0"
                   @click.stop="() => {}"
@@ -917,22 +938,25 @@ defineExpose({
 <style lang="scss" scoped>
 .liquid-top-bar {
   .top-bar-material {
-    --bew-lens-tint: var(--bew-lens-panel-tint);
     inset: 0;
     border-radius: 0;
-    box-shadow: none;
-
-    :deep(.lens-rim) {
-      border-width: 0 0 1px;
-      border-color: var(--bew-border-color);
-      box-shadow: none;
-      background: none;
-    }
   }
 
   &.force-white-icon .top-bar-material {
-    --bew-lens-tint: rgb(20 24 34 / 30%);
-    --bew-content: rgb(20 24 34 / var(--bew-content-opacity));
+    --bew-lens-tint: rgb(20 24 34 / 38%);
+  }
+
+  &.force-white-icon .right-side .right-side-item .login {
+    background-color: rgb(255 255 255 / 16%);
+    border-color: rgb(255 255 255 / 30%);
+    color: white !important;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 32%);
+
+    &:hover {
+      background-color: var(--bew-theme-color) !important;
+      border-color: rgb(255 255 255 / 32%);
+      text-shadow: none;
+    }
   }
 
   @media (max-width: 640px) {
@@ -953,9 +977,20 @@ defineExpose({
   --uno: "opacity-0 transform -translate-y-full";
 }
 
-.slide-in-enter-active,
+.slide-in-enter-active {
+  --uno: "pointer-events-none transform-gpu";
+  transition:
+    transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    opacity var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    margin-top var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
 .slide-in-leave-active {
-  --uno: "transition-all duration-250 pointer-events-none transform-gpu";
+  --uno: "pointer-events-none transform-gpu";
+  transition:
+    transform var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    opacity var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    margin-top var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 
 .slide-in-leave-to,
@@ -987,15 +1022,25 @@ defineExpose({
   transform: translateY(-100%);
 }
 
+// Keep root ::after unobstructed so .bew-glass-surface can paint its diagonal specular rim.
 .bew-popover {
-  background-image: var(--bew-glass-rim);
-  border-color: var(--bew-glass-border);
-  --uno: "absolute";
-  --uno: "overflow-hidden";
-  --uno: "after:content-empty";
-  --uno: "after:opacity-100 after:w-full after:h-100px";
-  --uno: "after:absolute after:top--30px after:left-1/2 after:-z-1";
-  --uno: "after:transform after:-translate-x-1/2";
+  --uno: "absolute overflow-hidden";
+}
+
+.logo {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover,
+  &.activated {
+    box-shadow: var(--bew-glass-control-edge-tinted);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
 }
 
 .logo.activated {
@@ -1035,6 +1080,17 @@ defineExpose({
 
     .avatar-img {
       --uno: "z-1";
+      box-shadow:
+        0 0 0 1px var(--bew-glass-border),
+        var(--bew-shadow-1);
+      transition-timing-function: var(--bew-glass-ease);
+
+      &:hover,
+      &.hover {
+        box-shadow:
+          0 0 0 1.5px var(--bew-theme-color-60),
+          var(--bew-shadow-2);
+      }
     }
 
     .avatar-shadow {
@@ -1068,9 +1124,19 @@ defineExpose({
 
     &:not(.avatar) a,
     & .notifications {
-      --uno: "text-lg grid place-items-center rounded-40px duration-300 relative z-5";
+      --uno: "text-lg grid place-items-center rounded-40px relative z-5";
       --uno: "h-34px w-34px";
       filter: drop-shadow(0 0 4px var(--bew-bg));
+      transition:
+        background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+        border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+        box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+        color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+        transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+      &:active {
+        transform: scale(0.94);
+      }
     }
 
     &.active a,
@@ -1078,13 +1144,15 @@ defineExpose({
     & .notifications:hover,
     & .notifications:active {
       --uno: "bg-$bew-fill-2";
+      box-shadow: var(--bew-shadow-edge-glow-1);
     }
 
     &.active a.white-icon,
     & a:hover.white-icon,
     & .notifications:hover.white-icon,
     & .notifications:active.white-icon {
-      --uno: "bg-white bg-opacity-20";
+      --uno: "bg-white bg-opacity-22";
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 36%);
     }
 
     & a.upload {
@@ -1113,6 +1181,20 @@ defineExpose({
   .right-side-item .login {
     --uno: "!w-auto !flex items-center bg-$bew-theme-color-10";
     --uno: "rounded-full important:text-$bew-theme-color important:px-4 hover:important-bg-$bew-theme-color hover:important-text-white important:text-base";
+    border: 1px solid var(--bew-theme-color-30);
+    box-shadow: var(--bew-shadow-edge-glow-1);
+    filter: none;
+
+    &:hover {
+      background-image: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 28%) 0%,
+        rgb(255 255 255 / 6%) 46%,
+        rgb(0 0 0 / 10%) 100%
+      );
+      border-color: rgb(255 255 255 / 28%);
+      box-shadow: var(--bew-glass-control-edge-tinted);
+    }
   }
 }
 </style>

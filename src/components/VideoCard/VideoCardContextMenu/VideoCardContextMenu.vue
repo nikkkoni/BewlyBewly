@@ -170,9 +170,8 @@ function handleRemoved(selectedOpt?: { dislikeReasonId: number }) {
       <div
         class="bew-glass-surface"
         :style="contextMenuStyles"
-        p-1 bg="$bew-elevated" rounded="$bew-radius"
+        p-1.5 rounded="$bew-radius"
         min-w-200px m="t-4 l-[calc(-200px+1rem)]"
-        border="1 $bew-border-color"
         z-10
       >
         <ul flex="~ col gap-1">
@@ -244,8 +243,11 @@ function handleRemoved(selectedOpt?: { dislikeReasonId: number }) {
 
 <style lang="scss" scoped>
 .context-menu-item {
-  --uno: "hover:bg-$bew-fill-2 text-sm px-2.5 py-1.75 rounded-$bew-radius-half cursor-pointer";
+  --uno: "hover:bg-$bew-fill-2 text-sm px-2.5 py-1.75 rounded-[calc(var(--bew-radius)-6px)] cursor-pointer";
   --uno: "flex items-center";
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 
 .item-icon {
@@ -253,6 +255,6 @@ function handleRemoved(selectedOpt?: { dislikeReasonId: number }) {
 }
 
 .divider {
-  --uno: "w-full h-1px px-2px bg-$bew-border-color";
+  --uno: "w-full h-1px my-0.5 bg-$bew-glass-border";
 }
 </style>

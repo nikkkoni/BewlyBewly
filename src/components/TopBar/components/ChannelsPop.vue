@@ -58,10 +58,7 @@ const otherLinks = computed(() => [
     class="bew-glass-surface"
     h="[calc(100vh-100px)]" max-h="445px"
     w="[calc(100vw-100px)]" max-w="fit"
-    shadow="[var(--bew-shadow-3),var(--bew-shadow-edge-glow-1)]"
-    bg="$bew-elevated-alt"
     rounded="$bew-radius"
-    border="1 $bew-border-color"
   >
     <div
       flex="~ gap-1"
@@ -137,8 +134,12 @@ const otherLinks = computed(() => [
   --uno: "mb-1 last-of-type:mb-0 text-sm";
 
   a {
-    --uno: "flex items-center text-nowrap min-w-160px h-38px p-2 pr-3 rounded-$bew-radius duration-300";
-    --uno: "hover:bg-$bew-fill-alt hover:shadow-[var(--bew-shadow-1),var(--bew-shadow-edge-glow-1)]";
+    --uno: "flex items-center text-nowrap min-w-160px h-38px p-2 pr-3 rounded-10px";
+    --uno: "hover:bg-$bew-fill-2 hover:shadow-[var(--bew-shadow-edge-glow-1)]";
+    transition:
+      background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      color var(--bew-glass-tempo-out) var(--bew-glass-ease);
   }
 }
 
@@ -147,9 +148,9 @@ const otherLinks = computed(() => [
 }
 
 .icon {
-  --uno: "w-2em h-2em mr-3 bg-$bew-content-solid vertical-bottom fill-current overflow-hidden";
+  --uno: "w-2em h-2em mr-3 bg-$bew-glass-surface-subtle-bg vertical-bottom fill-current overflow-hidden";
   --uno: "text-1.25em grid place-items-center rounded-1/2 shrink-0";
-  --uno: "border-1 border-$bew-border-color";
+  --uno: "border-1 border-$bew-glass-border";
 
   svg {
     --uno: "w-1.25em h-1.25em";

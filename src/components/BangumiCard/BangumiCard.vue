@@ -43,7 +43,7 @@ function handleMouseEnter(bangumi: Bangumi) {
   <div mb-6>
     <ALink
       v-if="!skeleton && bangumi"
-      class="group"
+      class="bangumi-card group"
       :style="{
         display: horizontal ? 'flex' : 'block',
       }"
@@ -51,7 +51,6 @@ function handleMouseEnter(bangumi: Bangumi) {
       type="videoCard"
       gap-4 hover:bg="$bew-fill-2" hover:ring="8 $bew-fill-2"
       content-visibility-auto intrinsic-size-400px
-      transition="all ease-in-out 300"
       rounded="$bew-radius" h-fit
       @mouseenter="handleMouseEnter(bangumi)"
     >
@@ -61,16 +60,17 @@ function handleMouseEnter(bangumi: Bangumi) {
         tabindex="-1" block
         rounded="$bew-radius" w-full bg="$bew-skeleton" relative shrink-0
       >
-        <div aspect="12/16" overflow-hidden rounded="$bew-radius">
+        <div aspect="12/16" overflow-hidden rounded="$bew-radius" relative>
           <!-- badge -->
           <div
             v-if="bangumi.badge && bangumi.badge.text"
+            class="bew-glass-badge bangumi-badge group-hover:opacity-0"
             :style="{
-              backgroundColor: isDark ? bangumi.badge.bgColorDark : bangumi.badge.bgColor,
+              backgroundColor: (isDark ? bangumi.badge.bgColorDark : bangumi.badge.bgColor) || undefined,
             }"
             pos="absolute top-0 right-0"
-            p="x-2 y-1" m-1 rounded="$bew-radius"
-            opacity-100 group-hover:opacity-0 duration-300
+            p="x-2 y-0.5" m-1.5 rounded-full
+            opacity-100
             text="sm white" z-1
           >
             {{ bangumi.badge.text }}
@@ -122,11 +122,11 @@ function handleMouseEnter(bangumi: Bangumi) {
                   <span
                     v-for="tag in bangumi.tags"
                     :key="tag"
-                    bg="white opacity-30"
-                    text="white sm"
+                    class="bew-glass-badge"
+                    text="!white sm"
                     leading-none
                     p="x-2 y-1"
-                    rounded="$bew-radius-half"
+                    rounded-full
                     shrink-0
                   >{{ tag }}
                   </span>
@@ -199,3 +199,19 @@ function handleMouseEnter(bangumi: Bangumi) {
     />
   </div>
 </template>
+
+<style lang="scss" scoped>
+.bangumi-card {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover {
+    transition-duration: var(--bew-glass-tempo-in);
+  }
+}
+
+.bangumi-badge {
+  transition: opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+</style>

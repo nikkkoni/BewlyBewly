@@ -39,29 +39,32 @@ const list = computed(() => {
 <template>
   <div
     class="bew-glass-surface bew-refracting-popup"
-    bg="$bew-elevated"
+    border="!0"
     rounded="$bew-radius"
-    p="4"
+    p="3"
     min-w="120px"
-    shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-3)]"
-    border="1 $bew-border-color"
-    flex="~ col"
+    flex="~ col gap-1"
   >
-    <LiquidGlass class="popup-material" :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="20" :frost="1" />
+    <LiquidGlass
+      class="popup-material"
+      variant="popover"
+      :disabled="settings.disableFrostedGlass"
+      :reduced="settings.reduceFrostedGlassBlur"
+    />
     <a
       v-for="(item, index) in list"
       :key="index"
-      class="upload-item"
+      class="upload-item group"
       :href="item.url"
       target="_blank"
-      flex="~ items-center gap-2"
-      p="x-4 y-2"
+      pos="relative"
+      flex="~ items-center gap-2.5"
+      p="x-3.5 y-2"
       bg="hover:$bew-fill-2"
-      rounded="$bew-radius"
-      transition="all duration-300"
-      m="b-1 last:b-0"
+      hover:shadow="[var(--bew-shadow-edge-glow-1)]"
+      rounded="10px"
     >
-      <i :class="item.icon" text="$bew-text-2" />
+      <i :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
 
       <div text-nowrap>{{ item.name }}</div>
     </a>
@@ -69,5 +72,10 @@ const list = computed(() => {
 </template>
 
 <style lang="scss" scoped>
-
+.upload-item {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
 </style>

@@ -103,34 +103,34 @@ function handleConfirm() {
         transform-gpu pointer-events-auto
       >
         <div
-          bg="black opacity-40 dark:opacity-40"
+          class="dialog-scrim bew-glass-scrim"
           pos="absolute top-0 left-0" w-full h-full z-0
           @click="handleClose"
         />
         <div
-          :class="{ 'bew-liquid-dialog': frostedGlass }"
-          style="
-            box-shadow: var(--bew-shadow-4), var(--bew-shadow-edge-glow-2);
-          "
+          class="dialog-sheet"
+          :class="frostedGlass ? 'bew-liquid-dialog' : 'bew-solid-dialog'"
           :style="{
             width: dialogWidth,
             maxWidth: dialogMaxWidth,
-            backgroundColor: frostedGlass ? 'transparent' : 'var(--bew-elevated-solid)',
           }"
-          pos="absolute top-1/2 left-1/2" rounded="$bew-radius" border="1 $bew-border-color"
+          pos="absolute top-1/2 left-1/2" rounded="$bew-radius"
           transform="translate--1/2" z-2
           antialiased
         >
           <LiquidGlass
             v-if="frostedGlass"
-            style="--bew-lens-tint: var(--bew-lens-panel-tint)"
-            :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="24" :frost="1.5"
+            variant="modal"
+            :disabled="settings.disableFrostedGlass"
+            :reduced="settings.reduceFrostedGlassBlur"
           />
           <!-- loading masking -->
           <Transition name="fade">
             <div
               v-if="loading"
-              pos="absolute top-0 left-0" w-full h-full bg="white dark:black opacity-60 dark:opacity-60" flex="~ justify-center items-center"
+              pos="absolute top-0 left-0" w-full h-full rounded="$bew-radius"
+              bg="white dark:black opacity-60 dark:opacity-60"
+              flex="~ justify-center items-center"
               z-2
             >
               <div i-svg-spinners-ring-resize text="4xl" />
@@ -138,9 +138,6 @@ function handleConfirm() {
           </Transition>
 
           <header
-            style="
-              text-shadow: 0 0 15px var(--bew-elevated-solid), 0 0 20px var(--bew-elevated-solid)
-            "
             pos="sticky top-0 left-0" w-full h-70px px-12 flex
             items-center justify-between
             rounded="t-$bew-radius" z-1
@@ -161,18 +158,18 @@ function handleConfirm() {
               </p>
             </div>
 
-            <div
-              class="bew-glass-control"
-              text="!16px hover:$bew-theme-color" w="32px" h="32px"
+            <button
+              type="button"
+              aria-label="Close"
+              class="dialog-close bew-glass-control bew-glass-control--pill"
+              text="!16px" w="32px" h="32px" p-0
               flex="~ items-center justify-center shrink-0"
-              bg="$bew-fill-1 hover:$bew-theme-color-30"
-              ml-8 rounded-8 cursor="pointer" border="1 $bew-border-color"
+              ml-8 cursor="pointer"
               box-border
-              duration-300
               @click="handleClose"
             >
               <div i-ic-baseline-clear />
-            </div>
+            </button>
           </header>
 
           <main
@@ -225,7 +222,103 @@ function handleConfirm() {
 </template>
 
 <style lang="scss" scoped>
-.bew-liquid-dialog > :is(main, footer) {
+.bew-liquid-dialog {
+  isolation: isolate;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+
+  > :is(main, footer) {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.bew-solid-dialog {
+  background-color: var(--bew-elevated-solid);
+  border: 1px solid var(--bew-border-color);
+  box-shadow: var(--bew-shadow-4);
+}
+
+.dialog-close.bew-glass-control {
   position: relative;
+  color: var(--bew-text-1);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--bew-glass-rim-gradient);
+    pointer-events: none;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+
+  &:hover {
+    background-color: var(--bew-glass-control-hover);
+    color: var(--bew-theme-color);
+    transform: scale(1.05);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.modal-enter-active {
+  transition: opacity var(--bew-glass-tempo-in) var(--bew-glass-ease);
+
+  .dialog-sheet {
+    transition: transform var(--bew-glass-tempo-in) var(--bew-glass-ease);
+  }
+}
+
+.modal-leave-active {
+  transition: opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  .dialog-sheet {
+    transition: transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+  }
+}
+
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+  transform: none;
+
+  .dialog-sheet {
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+}
+
+:host(.disable-frosted-glass) .dialog-close.bew-glass-control::after,
+:root.disable-frosted-glass .dialog-close.bew-glass-control::after {
+  display: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialog-close.bew-glass-control::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-close.bew-glass-control:hover,
+  .dialog-close.bew-glass-control:active {
+    transform: none;
+  }
+
+  .modal-enter-from .dialog-sheet,
+  .modal-leave-to .dialog-sheet {
+    transform: translate(-50%, -50%);
+  }
 }
 </style>

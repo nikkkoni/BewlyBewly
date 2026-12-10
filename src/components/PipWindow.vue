@@ -112,17 +112,20 @@ const isEscPressed = ref<boolean>(false)
 
 <template>
   <div ref="pipWindowRef">
-    <div pos="absolute top-0 left-0" w-full h-full>
+    <div class="pip-frame" pos="absolute top-0 left-0" w-full h-full>
       <div
+        class="pip-header bew-glass-surface"
         pos="relative top-0" z-1 flex="~ items-center justify-end gap-2"
-        w-full h="$bew-top-bar-height"
+        w-full h="$bew-top-bar-height" px-4 box-border
         pointer-events-none
       >
         <Button
+          class="bew-glass-control bew-glass-control--pill"
+          round
           style="
-              --b-button-color: var(--bew-elevated-solid);
-              --b-button-color-hover: var(--bew-elevated-solid-hover);
-            "
+            --b-button-color: var(--bew-elevated-solid);
+            --b-button-color-hover: var(--bew-elevated-solid-hover);
+          "
           pointer-events-auto
           @click="handleOpenInNewTab"
         >
@@ -136,12 +139,14 @@ const isEscPressed = ref<boolean>(false)
         </Button>
         <Button
           v-if="!isEscPressed"
+          class="bew-glass-control bew-glass-control--pill"
+          round
           style="
             --b-button-color: var(--bew-elevated-solid);
             --b-button-color-hover: var(--bew-elevated-solid-hover);
           "
           pointer-events-auto
-          mr-8
+          mr-4
           @click="handleClose"
         >
           <template #left>
@@ -152,7 +157,11 @@ const isEscPressed = ref<boolean>(false)
         </Button>
         <Button
           v-else
+          class="bew-glass-control bew-glass-control--pill"
+          round
           type="error"
+          pointer-events-auto
+          mr-4
           @click="handleClose"
         >
           <template #left>
@@ -172,3 +181,29 @@ const isEscPressed = ref<boolean>(false)
     </div>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.pip-frame {
+  box-shadow:
+    inset 0 0 0 1px var(--bew-glass-border),
+    var(--bew-shadow-3);
+}
+
+.pip-header.bew-glass-surface {
+  border-top: 0;
+  border-inline: 0;
+  border-bottom: 1px solid var(--bew-glass-border);
+  box-shadow: var(--bew-shadow-edge-glow-1), var(--bew-shadow-1);
+
+  &::after {
+    padding: 0 0 1px;
+  }
+}
+
+:host(.disable-shadow) .pip-frame,
+:root.disable-shadow .pip-frame,
+:host(.disable-shadow) .pip-header.bew-glass-surface,
+:root.disable-shadow .pip-header.bew-glass-surface {
+  box-shadow: none;
+}
+</style>

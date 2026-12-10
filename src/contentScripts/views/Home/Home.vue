@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useThrottleFn } from '@vueuse/core'
+import { useI18n } from 'vue-i18n'
 
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useSlidingGlassLens } from '~/composables/useGlassSpring'
 import { TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
 import { gridLayout, settings } from '~/logic'
 import type { HomeTab } from '~/stores/mainStore'
@@ -11,9 +13,37 @@ import emitter from '~/utils/mitt'
 import type { GridLayoutIcon } from './types'
 import { HomeSubPage } from './types'
 
+const { locale } = useI18n()
 const mainStore = useMainStore()
 const { handleBackToTop, scrollbarRef } = useBewlyApp()
 const handleThrottledBackToTop = useThrottleFn((targetScrollTop: number = 0) => handleBackToTop(targetScrollTop), 1000)
+
+const tabsTrackRef = ref<HTMLElement | null>(null)
+const gridSwitcherTrackRef = ref<HTMLElement | null>(null)
+
+const {
+  style: tabLensStyle,
+  ready: tabLensReady,
+  moving: tabLensMoving,
+  update: updateTabLens,
+} = useSlidingGlassLens(tabsTrackRef, '.tab-activated', {
+  maxStretchX: 0.1,
+  maxStretchY: 0.12,
+})
+
+const {
+  style: gridLensStyle,
+  ready: gridLensReady,
+  moving: gridLensMoving,
+  update: updateGridLens,
+} = useSlidingGlassLens(gridSwitcherTrackRef, '.grid-layout-item-activated', {
+  maxStretchX: 0.1,
+  maxStretchY: 0.12,
+})
+
+function syncTabLens(immediate = false) {
+  nextTick(() => updateTabLens(immediate))
+}
 
 const activatedPage = ref<HomeSubPage>(HomeSubPage.ForYou)
 const pages = {
@@ -41,6 +71,19 @@ const gridLayoutIcons = computed((): GridLayoutIcon[] => {
 // use Json stringify to watch the changes of the array item properties
 watch(() => JSON.stringify(settings.value.homePageTabVisibilityList), () => {
   currentTabs.value = computeTabs()
+  syncTabLens(true)
+})
+
+watch(activatedPage, () => {
+  syncTabLens(false)
+})
+
+watch(locale, () => {
+  syncTabLens(true)
+})
+
+watch(() => gridLayout.value.home, () => {
+  nextTick(() => updateGridLens(false))
 })
 
 function computeTabs(): HomeTab[] {
@@ -93,7 +136,14 @@ onMounted(() => {
   })
 
   currentTabs.value = computeTabs()
-  activatedPage.value = currentTabs.value[0].page
+  if (currentTabs.value.length)
+    activatedPage.value = currentTabs.value[0].page
+  syncTabLens(true)
+  nextTick(() => updateGridLens(true))
+  document.fonts?.ready.then(() => {
+    updateTabLens(true)
+    updateGridLens(true)
+  })
 })
 
 onUnmounted(() => {
@@ -203,9 +253,14 @@ function toggleTabContentLoading(loading: boolean) {
           w="[calc(100vw-280px)]" max-w="fit"
           h-38px rounded-full
           text="sm"
-          box-border border="1 transparent"
+          box-border
         >
-          <LiquidGlass :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="18" />
+          <LiquidGlass
+            variant="control"
+            interactive
+            :disabled="settings.disableFrostedGlass"
+            :reduced="settings.reduceFrostedGlassBlur"
+          />
           <OverlayScrollbarsComponent
             class="home-tabs-inside"
             element="div" defer
@@ -213,49 +268,80 @@ function toggleTabContentLoading(loading: boolean) {
               x: 'scroll',
               y: 'hidden',
             }"
-            h-full of-hidden
+            h-full of-hidden rounded-full
+            @os-initialized="syncTabLens(true)"
           >
-            <button
-              v-for="tab in currentTabs" :key="tab.page"
-              :class="{ 'tab-activated': activatedPage === tab.page }"
-              px-3 h-inherit
-              bg="transparent hover:$bew-fill-2" text="$bew-text-2 hover:$bew-text-1" fw-bold rounded-full
-              cursor-pointer duration-300
-              flex="~ gap-2 items-center shrink-0" relative
-              @click="handleChangeTab(tab)"
-            >
-              <span class="text-center">{{ $t(tab.i18nKey) }}</span>
+            <div ref="tabsTrackRef" class="home-tabs-track">
+              <span
+                aria-hidden="true"
+                class="home-tab-lens bew-glass-lens-indicator bew-glass-control--tinted"
+                :class="{ 'is-moving': tabLensMoving }"
+                :style="tabLensStyle"
+              />
+              <button
+                v-for="tab in currentTabs" :key="tab.page"
+                type="button"
+                class="home-tab-btn"
+                :class="{
+                  'tab-activated': activatedPage === tab.page,
+                  'tab-activated-fallback bew-glass-control--tinted': activatedPage === tab.page && !tabLensReady,
+                }"
+                px-3 h-full
+                bg-transparent text="$bew-text-2" fw-bold rounded-full
+                cursor-pointer
+                flex="~ gap-2 items-center shrink-0" relative
+                @click="handleChangeTab(tab)"
+              >
+                <span class="text-center">{{ $t(tab.i18nKey) }}</span>
 
-              <Transition name="fade">
-                <div
-                  v-show="activatedPage === tab.page && tabContentLoading"
-                  i-svg-spinners:ring-resize
-                  pos="absolute right-4px top-4px" duration-300
-                  text="8px white"
-                />
-              </Transition>
-            </button>
+                <Transition name="fade">
+                  <div
+                    v-show="activatedPage === tab.page && tabContentLoading"
+                    i-svg-spinners:ring-resize
+                    pos="absolute right-4px top-4px" duration-300
+                    text="8px white"
+                  />
+                </Transition>
+              </button>
+            </div>
           </OverlayScrollbarsComponent>
         </section>
 
         <div
           v-if="settings.enableGridLayoutSwitcher"
           class="bew-liquid-tabs"
-          flex="~ gap-1 shrink-0" p-1 h-38px transform-gpu
+          shrink-0 p-1 h-38px
           ml-auto rounded-full
-          box-border border="1 transparent"
+          box-border
         >
-          <LiquidGlass :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="18" />
-          <div
-            v-for="icon in gridLayoutIcons" :key="icon.value"
-            :class="{ 'grid-layout-item-activated': gridLayout.home === icon.value }"
-            flex="~ justify-center items-center"
-            h-full aspect-square text="$bew-text-2 hover:$bew-text-1"
-            rounded-full bg="hover:$bew-fill-2" duration-300
-            cursor-pointer
-            @click="gridLayout.home = icon.value"
-          >
-            <div :class="gridLayout.home === icon.value ? icon.iconActivated : icon.icon" text-base />
+          <LiquidGlass
+            variant="control"
+            interactive
+            :disabled="settings.disableFrostedGlass"
+            :reduced="settings.reduceFrostedGlassBlur"
+          />
+          <div ref="gridSwitcherTrackRef" class="grid-switcher-track">
+            <span
+              aria-hidden="true"
+              class="home-tab-lens bew-glass-lens-indicator bew-glass-control--tinted"
+              :class="{ 'is-moving': gridLensMoving }"
+              :style="gridLensStyle"
+            />
+            <div
+              v-for="icon in gridLayoutIcons" :key="icon.value"
+              class="grid-layout-item"
+              :class="{
+                'grid-layout-item-activated': gridLayout.home === icon.value,
+                'tab-activated-fallback bew-glass-control--tinted': gridLayout.home === icon.value && !gridLensReady,
+              }"
+              flex="~ justify-center items-center"
+              h-full aspect-square text="$bew-text-2"
+              rounded-full
+              cursor-pointer
+              @click="gridLayout.home = icon.value"
+            >
+              <div :class="gridLayout.home === icon.value ? icon.iconActivated : icon.icon" text-base />
+            </div>
           </div>
         </div>
       </header>
@@ -278,8 +364,8 @@ function toggleTabContentLoading(loading: boolean) {
 
 <style scoped lang="scss">
 .bew-liquid-tabs {
-  --bew-lens-tint: var(--bew-lens-panel-tint);
   position: relative;
+  isolation: isolate;
 
   > :not(.bew-liquid-glass) {
     position: relative;
@@ -317,18 +403,74 @@ function toggleTabContentLoading(loading: boolean) {
 
 .home-tabs-inside {
   :deep([data-overlayscrollbars-contents]) {
-    --uno: "flex items-center gap-1 h-inherit rounded-$bew-radius-half";
+    --uno: "flex items-center h-full rounded-full";
   }
   :deep(.os-scrollbar) {
     --uno: "mb--4px";
   }
 }
 
-.tab-activated {
-  --uno: "bg-$bew-theme-color-auto text-$bew-text-auto";
+.home-tabs-track,
+.grid-switcher-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 100%;
 }
 
+.home-tabs-track {
+  width: max-content;
+  min-width: 100%;
+}
+
+.home-tab-lens.bew-glass-lens-indicator.bew-glass-control--tinted {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  box-sizing: border-box;
+  background-color: var(--bew-theme-color);
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 32%) 0%,
+    rgb(255 255 255 / 8%) 42%,
+    rgb(0 0 0 / 10%) 100%
+  );
+  border: 1px solid rgb(255 255 255 / 28%);
+  box-shadow: var(--bew-glass-control-edge-tinted);
+
+  &.is-moving {
+    will-change: transform, width, height;
+  }
+}
+
+.home-tab-btn,
+.grid-layout-item {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  transition:
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+.home-tab-btn:not(.tab-activated):hover,
+.grid-layout-item:not(.grid-layout-item-activated):hover {
+  background-color: var(--bew-fill-2);
+  color: var(--bew-text-1);
+}
+
+.tab-activated,
 .grid-layout-item-activated {
-  --uno: "bg-$bew-theme-color-auto text-$bew-text-auto";
+  color: #fff;
+  background-color: transparent;
+}
+
+.tab-activated-fallback.bew-glass-control--tinted {
+  background-color: var(--bew-theme-color);
+  border-color: rgb(255 255 255 / 28%);
+  color: #fff;
 }
 </style>

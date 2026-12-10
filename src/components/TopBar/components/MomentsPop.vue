@@ -277,24 +277,20 @@ defineExpose({
 <template>
   <div
     ref="momentsWrap"
-    class="bew-glass-surface" h="[calc(100vh-100px)]" max-h-500px
+    class="bew-glass-surface"
+    h="[calc(100vh-100px)]" max-h-500px
     important-overflow-y-overlay
-    bg="$bew-elevated"
     w="380px"
     rounded="$bew-radius"
-    pos="relative"
-    shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-3)]"
-    border="1 $bew-border-color"
   >
     <!-- top bar -->
     <header
-
       flex="~ justify-between items-center"
       p="y-4 x-6"
       pos="sticky top-0 left-0"
       w="full"
-      z="1"
-      bg="$bew-elevated"
+      border-b="1 $bew-glass-border"
+      z="2"
     >
       <div flex="~">
         <div
@@ -333,7 +329,6 @@ defineExpose({
       <Empty
         v-if="!isLoading && moments.length === 0"
         pos="absolute top-0 left-0"
-        bg="$bew-content"
         z="0" w="full" h="full"
         flex="~ items-center"
         rounded="$bew-radius-half"
@@ -345,12 +340,13 @@ defineExpose({
           v-for="(moment, index) in moments"
           :key="index"
           :href="moment.link"
+          class="popup-row"
           type="topBar"
           flex="~ justify-between"
           m="b-2" p="2"
-          rounded="$bew-radius"
+          rounded="10px"
           hover:bg="$bew-fill-2"
-          duration-300
+          hover:shadow="[var(--bew-shadow-edge-glow-1)]"
           pos="relative"
         >
           <!-- new moment dot -->
@@ -457,12 +453,15 @@ defineExpose({
 
 <style lang="scss" scoped>
 .tab {
-  --uno: "relative text-$bew-text-2";
+  --uno: "relative text-$bew-text-2 hover:text-$bew-text-1";
+  transition: color var(--bew-glass-tempo-out) var(--bew-glass-ease);
 
   &::after {
-    --uno: "absolute bottom-0 left-0 w-full h-12px bg-$bew-theme-color opacity-0 transform scale-x-0 -z-1";
-    --uno: "transition-all duration-300";
+    --uno: "absolute bottom--4px left-0 w-full h-2px rounded-full bg-$bew-theme-color opacity-0 transform scale-x-0";
     content: "";
+    transition:
+      transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+      opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
   }
 }
 
@@ -470,7 +469,13 @@ defineExpose({
   --uno: "font-bold text-$bew-text-1";
 
   &::after {
-    --uno: "scale-x-80 opacity-40";
+    --uno: "scale-x-100 opacity-100";
   }
+}
+
+.popup-row {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 </style>

@@ -83,31 +83,34 @@ function handleClick(event: MouseEvent, item: { name: string, url: string, unrea
 <template>
   <div
     class="bew-glass-surface bew-refracting-popup"
-    bg="$bew-elevated"
-    p="4"
+    border="!0"
+    p="3"
     rounded="$bew-radius"
-    shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-3)]"
-    border="1 $bew-border-color"
-    flex="~ col"
+    flex="~ col gap-1"
   >
-    <LiquidGlass class="popup-material" :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="20" :frost="1" />
+    <LiquidGlass
+      class="popup-material"
+      variant="popover"
+      :disabled="settings.disableFrostedGlass"
+      :reduced="settings.reduceFrostedGlassBlur"
+    />
     <ALink
       v-for="item in list"
       :key="item.name"
       :href="item.url"
+      class="group popup-row"
       type="topBar"
       pos="relative"
       flex="~ items-center justify-between gap-2"
-      p="x-4 y-2"
+      p="x-3.5 y-2"
       bg="hover:$bew-fill-2"
-      rounded="$bew-radius"
-      transition="all duration-300"
-      m="b-1 last:b-0"
+      hover:shadow="[var(--bew-shadow-edge-glow-1)]"
+      rounded="10px"
       :custom-click-event="!settings.useOldTopBar && settings.openNotificationsPageAsDrawer"
       @click="(event: MouseEvent) => handleClick(event, item)"
     >
       <div flex="~ items-center gap-2">
-        <i :class="item.icon" text="$bew-text-2" />
+        <i :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
         <span flex="1 shrink-0" text-nowrap>{{ item.name }}</span>
       </div>
       <!-- Use visibility to control the number of notifications to prevent width changes as soon as there is a number -->
@@ -126,3 +129,12 @@ function handleClick(event: MouseEvent, item: { name: string, url: string, unrea
     </ALink>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.popup-row {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+</style>

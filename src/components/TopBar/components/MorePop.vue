@@ -18,31 +18,37 @@ const list = computed((): { name: string, url: string, icon: string }[] => [
 <template>
   <div
     class="bew-glass-surface"
-    h="[calc(100vh-100px)]" max-h-264px important-overflow-y-auto
+    h="[calc(100vh-100px)]" max-h-280px important-overflow-y-auto
     w="180px"
-    bg="$bew-elevated"
-    p="4"
+    p="3"
     rounded="$bew-radius"
-    flex="~ col"
-    shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-3)]"
-    border="1 $bew-border-color"
+    flex="~ col gap-1"
   >
     <ALink
       v-for="item in list"
       :key="item.name"
       :href="item.url"
+      class="group popup-row"
       type="topBar"
       pos="relative"
-      p="x-4 y-2"
+      p="x-3 y-2"
       bg="hover:$bew-fill-2"
-      rounded="$bew-radius"
-      transition="all duration-300"
-      m="b-1 last:b-0"
+      hover:shadow="[var(--bew-shadow-edge-glow-1)]"
+      rounded="10px"
       flex="~"
       items="center"
     >
-      <i :class="item.icon" class="mr-4" />
+      <i :class="item.icon" class="mr-3 shrink-0" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
       <span class="flex-1">{{ item.name }}</span>
     </ALink>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.popup-row {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+</style>

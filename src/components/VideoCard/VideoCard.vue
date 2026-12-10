@@ -316,15 +316,15 @@ provide('getVideoType', () => props.type!)
             <!-- Ranking Number -->
             <div
               v-if="video.rank"
+              class="video-overlay-pill group-hover:opacity-0"
               pos="absolute top-0"
-              p-2 group-hover:opacity-0
-              duration-300
+              p-2
             >
               <div
                 v-if="Number(video.rank) <= 3"
+                class="bew-glass-control--tinted"
                 bg="$bew-theme-color" text-center lh-0 h-30px w-30px
-                text-white rounded="1/2" shadow="$bew-shadow-1"
-                border="1 $bew-theme-color"
+                text-white rounded="1/2" box-border
                 grid="~ place-content-center"
                 text="xl" fw-bold
               >
@@ -332,9 +332,11 @@ provide('getVideoType', () => props.type!)
               </div>
               <div
                 v-else
-                bg="$bew-elevated-solid" text-center lh-30px h-30px w-30px
-                rounded="1/2" shadow="$bew-shadow-1"
-                border="1 $bew-border-color"
+                class="bew-glass-badge"
+                text-center h-30px w-30px
+                rounded="1/2" box-border
+                grid="~ place-content-center"
+                text="!white" fw-semibold
               >
                 {{ video.rank }}
               </div>
@@ -346,21 +348,18 @@ provide('getVideoType', () => props.type!)
                 v-if="video.duration || video.durationStr"
                 pos="absolute bottom-0 right-0"
                 z="2"
-                p="x-2 y-1"
-                m="1"
-                rounded="$bew-radius"
+                p="x-2 y-0.75"
+                m="1.5"
+                rounded-full
                 text="!white xs"
-                bg="black opacity-60"
-                class="group-hover:opacity-0"
-                duration-300
+                class="bew-glass-badge video-overlay-pill group-hover:opacity-0"
               >
                 {{ video.duration ? calcCurrentTime(video.duration) : video.durationStr }}
               </div>
 
               <div
-                class="opacity-0 group-hover/cover:opacity-100"
+                class="video-overlay-action opacity-0 group-hover/cover:opacity-100"
                 transform="scale-70 group-hover/cover:scale-100"
-                duration-300
                 pos="absolute top-0 left-0" z-2
                 @click.stop=""
               >
@@ -369,23 +368,24 @@ provide('getVideoType', () => props.type!)
 
               <div
                 v-if="video.liveStatus === 1"
-                class="group-hover:opacity-0"
-                pos="absolute left-0 top-0" bg="$bew-theme-color" text="xs white" fw-bold
-                p="x-2 y-1" m-1 inline-block rounded="$bew-radius" duration-300
+                class="bew-glass-badge video-overlay-pill video-overlay-pill--live group-hover:opacity-0"
+                pos="absolute left-0 top-0" z="2" text="!white xs" fw-bold
+                p="x-2 y-0.75" m="1.5" inline-flex items-center gap-1
+                rounded-full
               >
                 LIVE
-                <i i-svg-spinners:pulse-3 align-middle mt--0.2em />
+                <i i-svg-spinners:pulse-3 />
               </div>
 
               <div
                 v-if="video.badge && Object.keys(video.badge).length > 0"
-                class="group-hover:opacity-0"
+                class="bew-glass-badge video-overlay-pill group-hover:opacity-0"
                 :style="{
-                  backgroundColor: video.badge.bgColor,
-                  color: video.badge.color,
+                  backgroundColor: video.badge.bgColor || undefined,
+                  color: video.badge.color || undefined,
                 }"
-                pos="absolute right-0 top-0" bg="$bew-theme-color" text="xs white"
-                p="x-2 y-1" m-1 inline-block rounded="$bew-radius" duration-300
+                pos="absolute right-0 top-0" z="2" text="xs white"
+                p="x-2 y-0.75" m="1.5" inline-block rounded-full
               >
                 {{ video.badge.text }}
               </div>
@@ -394,13 +394,12 @@ provide('getVideoType', () => props.type!)
               <button
                 v-if="showWatcherLater"
                 pos="absolute top-0 right-0" z="2"
-                p="x-2 y-1" m="1"
-                rounded="$bew-radius"
+                p="x-2 y-1" m="1.5"
+                rounded-full
                 text="!white xl"
-                bg="black opacity-60"
-                class="opacity-0 group-hover/cover:opacity-100"
+                cursor-pointer
+                class="bew-glass-badge video-overlay-action opacity-0 group-hover/cover:opacity-100"
                 transform="scale-70 group-hover/cover:scale-100"
-                duration-300
                 @click.prevent.stop="toggleWatchLater"
               >
                 <Tooltip v-if="!isInWatchLater" :content="$t('common.save_to_watch_later')" placement="bottom-right" type="dark">
@@ -564,12 +563,27 @@ provide('getVideoType', () => props.type!)
     background: var(--bew-fill-2);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 160ms ease;
+    transition: opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
   }
 
   &:focus-within::before {
     opacity: 1;
+    transition-duration: var(--bew-glass-tempo-in);
   }
+}
+
+.video-overlay-pill {
+  transition: opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+.bew-glass-badge.video-overlay-pill--live {
+  background-color: color-mix(in srgb, var(--bew-theme-color) 82%, rgb(18 18 22));
+}
+
+.video-overlay-action {
+  transition:
+    opacity var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 
 @media (hover: hover) {
@@ -579,6 +593,7 @@ provide('getVideoType', () => props.type!)
 
   .video-card:hover::before {
     opacity: 1;
+    transition-duration: var(--bew-glass-tempo-in);
   }
 }
 

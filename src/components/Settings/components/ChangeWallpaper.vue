@@ -171,22 +171,24 @@ function handleRemoveCustomWallpaper() {
               >
                 <div
                   v-if="settings.locallyUploadedWallpaper"
-                  class="opacity-0 group-hover:opacity-100" duration-300
-                  pos="absolute top-4px right-4px" z-1 text="14px" flex="~ gap-1"
+                  class="wallpaper-action-group opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                  pos="absolute top-6px right-6px" z-1 text="14px" flex="~ gap-2"
                 >
                   <button
-                    style="backdrop-filter: var(--bew-filter-glass-1);"
-                    bg="$bew-content" rounded-full w-28px h-28px
+                    type="button"
+                    class="wallpaper-action-btn bew-glass-badge bew-glass-control--pill"
+                    w-28px h-28px p-0
                     grid place-items-center
-                    @click="handleUploadWallpaper"
+                    @click.stop="handleUploadWallpaper"
                   >
                     <i i-mingcute:edit-2-line />
                   </button>
                   <button
-                    style="backdrop-filter: var(--bew-filter-glass-1);"
-                    bg="$bew-content" rounded-full w-28px h-28px
+                    type="button"
+                    class="wallpaper-action-btn bew-glass-badge bew-glass-control--pill"
+                    w-28px h-28px p-0
                     grid place-items-center
-                    @click="handleRemoveCustomWallpaper"
+                    @click.stop="handleRemoveCustomWallpaper"
                   >
                     <i i-mingcute:delete-2-line />
                   </button>
@@ -264,5 +266,25 @@ function handleRemoveCustomWallpaper() {
 <style lang="scss" scoped>
 .selected-wallpaper {
   --uno: "border-$bew-theme-color-60";
+}
+
+.wallpaper-action-group {
+  transition: opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+.wallpaper-action-btn {
+  cursor: pointer;
+  transition:
+    filter var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover {
+    filter: brightness(1.18);
+    transform: scale(1.06);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
 }
 </style>

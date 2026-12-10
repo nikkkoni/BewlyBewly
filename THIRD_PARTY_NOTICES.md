@@ -123,3 +123,31 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## bilalgursen/liquid-glass
+
+Source: https://github.com/bilalgursen/liquid-glass (v3.2.11; documentation: https://liquidglass.onemorethink.dev/)
+
+The smoothed corner distance field `field(p)`, convex-dome bevel height curve, `bezel`/`edge`/`radial` refraction profile equations, molded bevel/rim/caustic lighting parameters, surface/shadow/tempo tokens, and idle-free damped spring constants are adapted into BewlyBewly's Canvas2D/SVG/CSS and Vue composable implementation. Upstream also credits Glisse (https://github.com/0kzh/glisse, MIT) for the circular-arc `bezel` profile and ~1.22 px diagonal rim highlight, Glass HQ `liquid-glass` 0.0.2 (https://github.com/Glass-HQ/liquid-glass, MIT) for radial press illumination and quick popup spring timings, and Liquid Glass Studio (https://github.com/iyinchao/liquid-glass-studio, MIT) for smooth-min SDF cohesion (not used in BewlyBewly). None of the upstream React components, WebGL2 engine, or `dom-snapshot.ts` Canvas2D/WebGL2 backdrop capture are used.
+
+MIT License
+
+Copyright (c) 2026 Bilal Abdullah Gürşen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

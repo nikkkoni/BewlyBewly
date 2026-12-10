@@ -185,10 +185,11 @@ watchEffect(() => {
     z-999999
   >
     <!-- Mask -->
-    <Transition name="fade">
+    <Transition name="drawer-scrim">
       <div
         v-if="show"
-        pos="absolute bottom-0 left-0" w-full h-full bg="black opacity-60"
+        class="bew-glass-scrim"
+        pos="absolute bottom-0 left-0" w-full h-full
         @click="handleClose"
       />
     </Transition>
@@ -250,6 +251,7 @@ watchEffect(() => {
     <Transition name="drawer">
       <div
         v-if="show"
+        class="iframe-drawer-sheet"
         :pos="`absolute ${headerShow ? 'top-$bew-top-bar-height' : 'top-0'} left-0`" of-hidden bg="$bew-bg"
         rounded="t-$bew-radius" w-full h-full
       >
@@ -275,13 +277,39 @@ watchEffect(() => {
 </template>
 
 <style lang="scss" scoped>
-.drawer-enter-active,
+.iframe-drawer-sheet {
+  border-top: 1px solid var(--bew-glass-border);
+  box-shadow: var(--bew-shadow-edge-glow-1), var(--bew-shadow-4);
+}
+
+.drawer-scrim-enter-active {
+  transition: opacity var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
+.drawer-scrim-leave-active {
+  transition: opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+.drawer-scrim-enter-from,
+.drawer-scrim-leave-to {
+  opacity: 0;
+}
+
+.drawer-enter-active {
+  transition: transform var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
 .drawer-leave-active {
-  transition: transform 0.3s;
+  transition: transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 
 .drawer-enter-from,
 .drawer-leave-to {
   transform: translateY(100%);
+}
+
+:host(.disable-shadow) .iframe-drawer-sheet,
+:root.disable-shadow .iframe-drawer-sheet {
+  box-shadow: none;
 }
 </style>

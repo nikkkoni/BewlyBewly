@@ -143,7 +143,8 @@ nextTick(() => {
       <Transition name="fade">
         <div
           v-if="show"
-          pos="absolute bottom-0 left-0" w-full h-full bg="black opacity-60"
+          class="bew-glass-scrim"
+          pos="absolute bottom-0 left-0" w-full h-full
           @click="handleClose"
         />
       </Transition>
@@ -151,7 +152,9 @@ nextTick(() => {
       <Transition name="drawer">
         <div
           v-show="show"
+          class="drawer-panel"
           pos="absolute top-0 right-0" of-hidden bg="$bew-bg"
+          border-l="1 $bew-glass-border"
           w="xl:70vw lg:80vw md:100vw 100vw" max-w-1400px h-full
         >
           <div
@@ -166,11 +169,13 @@ nextTick(() => {
             <div flex="~ items-center gap-2">
               <Button
                 style="
-                  --b-button-color: var(--bew-elevated-solid);
+                  --b-button-color: var(--bew-glass-solid-fill);
                   --b-button-color-hover: var(--bew-elevated-solid-hover);
+                  --b-button-border-width: 1px;
+                  --b-button-border-color: var(--bew-glass-border);
                 "
                 pointer-events-auto
-                shadow="!$bew-shadow-1"
+                shadow="!$bew-shadow-2"
                 @click="handleOpenInNewTab"
               >
                 <template #left>
@@ -184,11 +189,13 @@ nextTick(() => {
               <Button
                 v-if="!isEscPressed"
                 style="
-                  --b-button-color: var(--bew-elevated-solid);
+                  --b-button-color: var(--bew-glass-solid-fill);
                   --b-button-color-hover: var(--bew-elevated-solid-hover);
+                  --b-button-border-width: 1px;
+                  --b-button-border-color: var(--bew-glass-border);
                 "
                 pointer-events-auto
-                shadow="!$bew-shadow-1"
+                shadow="!$bew-shadow-2"
                 @click="handleClose"
               >
                 <template #left>
@@ -240,9 +247,18 @@ nextTick(() => {
 </template>
 
 <style lang="scss" scoped>
-.drawer-enter-active,
+.drawer-panel {
+  box-shadow:
+    inset 1px 0 0 rgb(255 255 255 / 14%),
+    var(--bew-shadow-4);
+}
+
+.drawer-enter-active {
+  transition: transform var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
 .drawer-leave-active {
-  transition: transform 0.3s;
+  transition: transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 
 .drawer-enter-from,

@@ -467,7 +467,7 @@ defineExpose({
           style="
             mask-image: linear-gradient(to bottom,  black 20%, transparent);
           "
-          :style="{ backdropFilter: settings.disableFrostedGlass ? 'none' : 'blur(4px)' }"
+          :style="{ backdropFilter: settings.disableFrostedGlass ? 'none' : 'var(--bew-filter-glass-1)' }"
           pos="absolute top-0 left-0" w-full h-80px
           pointer-events-none transform-gpu
         />
@@ -597,7 +597,7 @@ defineExpose({
               <OldUserPanelPop
                 v-if="popupVisible.userPanel"
                 :user-info="userInfo"
-                after:h="!0"
+                before:h="!0"
                 class="bew-popover"
               />
             </Transition>
@@ -890,14 +890,15 @@ defineExpose({
   transform: translateY(-100%);
 }
 
+// Use ::before for the hover bridge so .bew-glass-surface::after stays unobstructed.
 .bew-popover {
   --uno: "absolute top-60px left-1/2";
   --uno: "transform -translate-x-1/2";
   --uno: "overflow-visible";
-  --uno: "after:content-empty";
-  --uno: "after:opacity-100 after:w-full after:h-100px";
-  --uno: "after:absolute after:top--30px after:left-1/2 after:-z-1";
-  --uno: "after:transform after:-translate-x-1/2";
+  --uno: "before:content-empty";
+  --uno: "before:opacity-100 before:w-full before:h-100px";
+  --uno: "before:absolute before:top--30px before:left-1/2 before:-z-1";
+  --uno: "before:transform before:-translate-x-1/2";
 }
 
 .logo.activated {

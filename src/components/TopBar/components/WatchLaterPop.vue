@@ -62,23 +62,18 @@ function deleteWatchLaterItem(index: number, aid: number) {
   <div
     class="bew-glass-surface"
     h="[calc(100vh-100px)]" max-h-500px important-overflow-y-overlay
-    bg="$bew-elevated"
     w="380px"
     rounded="$bew-radius"
-    pos="relative"
     of="hidden"
-    shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-3)]"
-    border="1 $bew-border-color"
   >
     <!-- top bar -->
     <header
-
       flex="~"
       justify="between"
       p="y-4 x-6"
       pos="sticky top-0 left-0"
       w="full"
-      bg="$bew-elevated"
+      border-b="1 $bew-glass-border"
       z="2"
     >
       <div flex="~">
@@ -122,7 +117,6 @@ function deleteWatchLaterItem(index: number, aid: number) {
       <Empty
         v-if="!isLoading && watchLaterList.length === 0"
         pos="absolute top-0 left-0"
-        bg="$bew-content"
         z="0" w="full" h="full"
         flex="~ items-center"
         rounded="$bew-radius"
@@ -134,12 +128,12 @@ function deleteWatchLaterItem(index: number, aid: number) {
           v-for="(item, index) in watchLaterList"
           :key="item.aid"
           :href="getWatchLaterUrl(item.bvid)"
-          class="group"
+          class="group popup-row"
           type="topBar"
           m="last:b-4" p="2"
-          rounded="$bew-radius"
+          rounded="10px"
           hover:bg="$bew-fill-2"
-          duration-300
+          hover:shadow="[var(--bew-shadow-edge-glow-1)]"
         >
           <section flex="~ gap-4 item-start">
             <!-- Video cover, live cover, ariticle cover -->
@@ -230,21 +224,9 @@ function deleteWatchLaterItem(index: number, aid: number) {
 </template>
 
 <style lang="scss" scoped>
-.tab {
-  --uno: "relative text-$bew-text-2";
-
-  &::after {
-    --uno: "absolute bottom-0 left-0 w-full h-12px bg-$bew-theme-color opacity-0 transform scale-x-0 -z-1";
-    --uno: "transition-all duration-300";
-    content: "";
-  }
-}
-
-.tab-selected {
-  --uno: "font-bold text-$bew-text-1";
-
-  &::after {
-    --uno: "scale-x-80 opacity-40";
-  }
+.popup-row {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 </style>

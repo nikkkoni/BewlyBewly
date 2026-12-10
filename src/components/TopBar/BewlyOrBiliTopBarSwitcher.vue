@@ -19,13 +19,11 @@ function toggleBewlyTopBar() {
   >
     <button
       pos="absolute"
-      class="top-bar-switch bew-glass-control opacity-0 group-hover:opacity-100"
-      transform="translate-y--100% group-hover:translate-y-0 hover:translate-y-0"
+      class="top-bar-switch bew-glass-control bew-glass-control--pill bew-glass-control--floating opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto"
+      transform="translate-y--100% group-hover:translate-y-0 hover:translate-y-0 focus-visible:translate-y-0"
       flex="~ items-center gap-2"
-      text="$bew-text-2 sm"
-      bg="$bew-elevated" p="x-2 y-1" mt-2
-      rounded="full" shadow="$bew-shadow-1"
-      duration-300
+      text="$bew-text-2 hover:$bew-text-1 sm"
+      p="x-3 y-1.5" mt-2
       @click="toggleBewlyTopBar"
     >
       <i i-mingcute:transfer-3-line text-xs />
@@ -40,3 +38,19 @@ function toggleBewlyTopBar() {
     </button>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.top-bar-switch {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition:
+    opacity var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover {
+    background-color: var(--bew-glass-control-hover);
+  }
+}
+</style>

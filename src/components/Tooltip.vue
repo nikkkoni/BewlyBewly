@@ -20,7 +20,14 @@ const tooltipRef = ref(null)
     <div
       ref="tooltipRef"
       class="b-tooltip"
-      :class="[`b-tooltip--placement-${placement ?? 'top'}`, `b-tooltip--type-${type ?? 'default'}`]"
+      :class="[
+        `b-tooltip--placement-${placement ?? 'top'}`,
+        `b-tooltip--type-${type ?? 'default'}`,
+        {
+          'bew-glass-surface': (type ?? 'default') === 'default',
+          'bew-glass-badge': type === 'dark',
+        },
+      ]"
     >
       {{ content }}
     </div>
@@ -33,7 +40,12 @@ const tooltipRef = ref(null)
   --uno: "flex items-center relative";
 
   .b-tooltip {
-    --uno: "absolute px-2 lh-2em rounded-8 pointer-events-none text-sm opacity-0 duration-300 shadow-$bew-shadow-2 whitespace-nowrap";
+    --uno: "absolute px-2.5 lh-2em rounded-full pointer-events-none text-sm whitespace-nowrap";
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      visibility 0s linear var(--bew-glass-tempo-out);
 
     &--placement-right {
       --uno: "left-[calc(100%+0.5em)]";
@@ -61,27 +73,85 @@ const tooltipRef = ref(null)
 
     &--type-default {
       color: var(--bew-text-1);
-      background-color: var(--bew-glass-panel);
-      background-image: var(--bew-glass-rim);
-      border: 1px solid var(--bew-glass-border);
-      box-shadow: var(--bew-glass-control-edge), var(--bew-shadow-1);
     }
 
     &--type-dark {
-      --uno: "text-white bg-black";
+      background-color: rgb(18 18 22 / 76%);
+      color: #fff;
     }
 
     &--type-white {
-      --uno: "text-black bg-white";
+      color: hsl(217 19% 10%);
+      background-color: rgb(255 255 255 / 84%);
+      border: 1px solid rgb(15 23 42 / 12%);
+      box-shadow: var(--bew-shadow-edge-glow-1), var(--bew-shadow-2);
+      -webkit-backdrop-filter: var(--bew-filter-glass-badge);
+      backdrop-filter: var(--bew-filter-glass-badge);
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        padding: 1px;
+        background: var(--bew-glass-rim-gradient);
+        pointer-events: none;
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+      }
     }
   }
 
-  &:hover .b-tooltip {
-    --uno: "opacity-100";
+  &:hover .b-tooltip,
+  &:has(:focus-visible) .b-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity var(--bew-glass-tempo-in) var(--bew-glass-ease),
+      visibility 0s;
+  }
+}
+
+:host(.disable-frosted-glass) .b-tooltip-wrapper .b-tooltip,
+:root.disable-frosted-glass .b-tooltip-wrapper .b-tooltip {
+  &--type-dark {
+    background-color: rgb(24 24 28 / 92%);
   }
 
-  &:hover .b-tooltip--type-default {
-    backdrop-filter: var(--bew-filter-glass-1);
+  &--type-white {
+    background-color: #fff;
+    border-color: var(--bew-border-color);
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+:host(.disable-shadow) .b-tooltip-wrapper .b-tooltip,
+:root.disable-shadow .b-tooltip-wrapper .b-tooltip {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .b-tooltip-wrapper .b-tooltip {
+    &--type-dark {
+      background-color: rgb(24 24 28 / 94%);
+    }
+
+    &--type-white {
+      background-color: #fff;
+
+      &::after {
+        display: none;
+      }
+    }
   }
 }
 </style>

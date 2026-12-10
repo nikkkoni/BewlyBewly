@@ -15,10 +15,8 @@ defineProps<{
     </p>
 
     <main
-      class="bew-glass-control"
+      class="bew-glass-surface--subtle"
       mt-2 px-4 mx--4 rounded="$bew-radius"
-      bg="$bew-fill-alt"
-      shadow="$bew-shadow-edge-glow-1"
     >
       <slot />
     </main>

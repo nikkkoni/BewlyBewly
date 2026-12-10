@@ -183,22 +183,17 @@ function deleteHistoryItem(index: number, historyItem: HistoryItem) {
     ref="historysWrap"
     class="bew-glass-surface"
     h="[calc(100vh-100px)]" max-h-500px important-overflow-y-overlay
-    bg="$bew-elevated"
     w="380px"
     rounded="$bew-radius"
-    pos="relative"
-    shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-3)]"
-    border="1 $bew-border-color"
   >
     <!-- top bar -->
     <header
-
       flex="~"
       justify="between"
       p="y-4 x-6"
       pos="sticky top-0 left-0"
       w="full"
-      bg="$bew-elevated"
+      border-b="1 $bew-glass-border"
       z="2"
     >
       <div flex="~">
@@ -241,7 +236,6 @@ function deleteHistoryItem(index: number, historyItem: HistoryItem) {
       <Empty
         v-if="!isLoading && historys.length === 0"
         pos="absolute top-0 left-0"
-        bg="$bew-content"
         z="0" w="full" h="full"
         flex="~ items-center"
         rounded="$bew-radius"
@@ -253,12 +247,12 @@ function deleteHistoryItem(index: number, historyItem: HistoryItem) {
           v-for="(historyItem, index) in historys"
           :key="historyItem.kid"
           :href="getHistoryUrl(historyItem)"
-          class="group"
+          class="group popup-row"
           type="topBar"
           m="last:b-4" p="2"
-          rounded="$bew-radius"
+          rounded="10px"
           hover:bg="$bew-fill-2"
-          duration-300
+          hover:shadow="[var(--bew-shadow-edge-glow-1)]"
         >
           <section flex="~ gap-4 item-start">
             <!-- Video cover, live cover, ariticle cover -->
@@ -431,12 +425,15 @@ function deleteHistoryItem(index: number, historyItem: HistoryItem) {
 
 <style lang="scss" scoped>
 .tab {
-  --uno: "relative text-$bew-text-2";
+  --uno: "relative text-$bew-text-2 hover:text-$bew-text-1";
+  transition: color var(--bew-glass-tempo-out) var(--bew-glass-ease);
 
   &::after {
-    --uno: "absolute bottom-0 left-0 w-full h-12px bg-$bew-theme-color opacity-0 transform scale-x-0 -z-1";
-    --uno: "transition-all duration-300";
+    --uno: "absolute bottom--4px left-0 w-full h-2px rounded-full bg-$bew-theme-color opacity-0 transform scale-x-0";
     content: "";
+    transition:
+      transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+      opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
   }
 }
 
@@ -444,7 +441,13 @@ function deleteHistoryItem(index: number, historyItem: HistoryItem) {
   --uno: "font-bold text-$bew-text-1";
 
   &::after {
-    --uno: "scale-x-80 opacity-40";
+    --uno: "scale-x-100 opacity-100";
   }
+}
+
+.popup-row {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
 </style>

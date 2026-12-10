@@ -125,7 +125,7 @@ function setCurrentTitle() {
 <template>
   <div class="fixed w-full h-full top-0 left-0">
     <div
-      class="fixed w-full h-full top-0 left-0"
+      class="settings-scrim bew-glass-scrim fixed w-full h-full top-0 left-0"
       @click="handleClose"
     />
     <div
@@ -140,30 +140,32 @@ function setCurrentTitle() {
         shrink-0 p="x-4" pos="absolute xl:left--84px left--44px" z-2
       >
         <ul
-          class="settings-navigation bew-glass-surface bew-refracting-popup"
-          style="
-            box-shadow: var(--bew-shadow-4);
-          "
+          class="settings-navigation bew-refracting-popup"
           relative flex="~ gap-2 col" rounded="30px group-hover:25px" p-2
-          scale="group-hover:105" duration-300 overflow-hidden antialiased transform-gpu
+          scale="group-hover:105" overflow-hidden antialiased transform-gpu
         >
-          <LiquidGlass class="popup-material" :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="24" :frost="1" />
+          <LiquidGlass
+            class="popup-material"
+            variant="popover"
+            :disabled="settings.disableFrostedGlass"
+            :reduced="settings.reduceFrostedGlassBlur"
+          />
           <li v-for="menuItem in settingsMenuItems" :key="menuItem.value">
             <a
+              class="settings-nav-item bew-glass-control--pill"
               cursor-pointer w="40px group-hover:190px" h-40px
-              rounded-30px flex items-center overflow-x-hidden
-              duration-300 bg="hover:$bew-fill-2"
-              :class="{ 'menu-item-activated': menuItem.value === activatedMenuItem }"
+              flex items-center overflow-x-hidden
+              :class="{ 'menu-item-activated bew-glass-control--tinted': menuItem.value === activatedMenuItem }"
               @click="changeMenuItem(menuItem.value)"
             >
               <div
                 v-show="menuItem.value !== activatedMenuItem"
-                text="xl center" w-40px h-20px flex="~ shrink-0" justify-center
+                text="xl center" w-38px h-20px flex="~ shrink-0" justify-center
                 :class="menuItem.icon"
               />
               <div
                 v-show="menuItem.value === activatedMenuItem"
-                text="xl center" w-40px h-20px flex="~ shrink-0" justify-center
+                text="xl center" w-38px h-20px flex="~ shrink-0" justify-center
                 :class="menuItem.iconActivated"
               />
               <span shrink-0>{{ menuItem.title }}</span>
@@ -174,12 +176,14 @@ function setCurrentTitle() {
 
       <div
         class="settings-content"
-        relative overflow="x-hidden" w-full h-full
-        rounded="$bew-radius" border="1 transparent" transform-gpu
+        relative overflow-hidden w-full h-full
+        rounded="$bew-radius" transform-gpu
       >
         <LiquidGlass
-          style="--bew-lens-tint: var(--bew-lens-panel-tint); --bew-shadow-2: var(--bew-shadow-4)"
-          :disabled="settings.disableFrostedGlass" :reduced="settings.reduceFrostedGlassBlur" :strength="24" :frost="1.5"
+          variant="modal"
+          z--1
+          :disabled="settings.disableFrostedGlass"
+          :reduced="settings.reduceFrostedGlassBlur"
         />
         <header
           flex justify-between items-center w-full h-80px
@@ -191,28 +195,23 @@ function setCurrentTitle() {
         >
           <!-- Mask -->
           <div
+            class="settings-header-mask"
             pos="absolute top-0 left-0" w-inherit h-inherit pointer-events-none
-            style="
-              mask-image: linear-gradient(to bottom,  black 0, transparent 100%);
-              -webkit-mask-image: linear-gradient(to bottom, black 0, transparent 100%);
-              backdrop-filter: blur(6px);
-            "
             z--1 rounded-inherit transform-gpu
           />
           <div text="3xl" fw-bold>
             {{ title }}
           </div>
-          <div
-            class="bew-glass-control"
-            text="!16px hover:$bew-theme-color" w="32px" h="32px"
+          <button
+            type="button"
+            class="settings-close-btn bew-glass-control bew-glass-control--pill"
+            text="!16px $bew-text-1 hover:$bew-theme-color" w="32px" h="32px" p-0
             flex="~ items-center justify-center shrink-0"
-            bg="$bew-elevated dark:$bew-fill-1 hover:$bew-theme-color-30"
-            rounded-8 cursor="pointer" border="1 $bew-border-color" box-border
-            duration-300
+            cursor="pointer" box-border
             @click="handleClose"
           >
             <div i-ic-baseline-clear />
-          </div>
+          </button>
         </header>
         <OverlayScrollbarsComponent
           ref="scrollbarRef"
@@ -239,7 +238,74 @@ function setCurrentTitle() {
 </template>
 
 <style lang="scss" scoped>
+.settings-scrim {
+  animation: settings-scrim-fade-in var(--bew-glass-tempo-in) var(--bew-glass-ease) both;
+  transition:
+    opacity var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+@keyframes settings-scrim-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.settings-navigation {
+  transition:
+    border-radius var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
+.settings-nav-item {
+  box-sizing: border-box;
+  transition:
+    width var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:not(.menu-item-activated) {
+    border: 1px solid transparent;
+  }
+
+  &:hover:not(.menu-item-activated) {
+    background-color: color-mix(in srgb, var(--bew-glass-control-hover) 58%, transparent);
+    border-color: var(--bew-glass-border);
+    box-shadow: var(--bew-shadow-edge-glow-1);
+  }
+}
+
 .menu-item-activated {
   --uno: "text-$bew-text-auto bg-$bew-theme-color-auto";
+}
+
+.settings-content {
+  isolation: isolate;
+  background-color: transparent;
+  box-shadow: var(--bew-shadow-4);
+}
+
+.settings-header-mask {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bew-lens-tint-modal) 48%, transparent) 0%,
+    transparent 100%
+  );
+}
+
+.settings-close-btn {
+  &:hover {
+    background-color: var(--bew-glass-control-hover);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
 }
 </style>

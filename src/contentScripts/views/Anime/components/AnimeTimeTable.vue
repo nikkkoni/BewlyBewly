@@ -52,12 +52,14 @@ defineExpose({ refreshAnimeTimeTable })
         <li
           v-for="item in animeTimeTable"
           :key="item.date_ts"
+          class="timetable-day"
+          :class="{ 'bew-glass-surface--subtle is-today-day': item.is_today }"
           w="1/1 sm:1/2 md:1/4 lg:1/5 xl:1/6 2xl:1/7"
           p="x-2 b-8"
+          rounded="$bew-radius"
+          box-border
           shrink-0
-          :bg="item.is_today ? '!$bew-theme-color-10' : ''"
           hover:bg="$bew-fill-1"
-          duration-300
         >
           <div flex mb-3 items-end h="66px" overflow-hidden>
             <div
@@ -106,12 +108,14 @@ defineExpose({ refreshAnimeTimeTable })
           >
             <li v-for="episode in item.episodes" :key="episode.season_id">
               <div
-                p="x-2 y-1"
+                class="pub-time-pill"
+                :class="item.is_today ? 'bew-glass-control--tinted is-today-pill' : 'bew-glass-track'"
+                p="x-2.5 y-0.5"
                 w="[fit-content]"
                 mb-2
-                rounded-4
-                :color="item.is_today ? '$bew-theme-color' : '$bew-text-3'"
-                :bg="item.is_today ? '$bew-theme-color-10' : '$bew-fill-1'"
+                rounded-full
+                text="xs"
+                fw-medium
                 relative
                 grid
                 place-items-center
@@ -160,3 +164,24 @@ defineExpose({ refreshAnimeTimeTable })
     </HorizontalScrollView>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.timetable-day {
+  border: 1px solid transparent;
+  transition: background-color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+.timetable-day.bew-glass-surface--subtle.is-today-day {
+  background-color: color-mix(in srgb, var(--bew-theme-color) 10%, var(--bew-glass-surface-subtle-bg));
+  border-color: var(--bew-glass-border);
+}
+
+.pub-time-pill {
+  color: var(--bew-text-2);
+}
+
+.pub-time-pill.bew-glass-control--tinted.is-today-pill {
+  background-color: var(--bew-theme-color);
+  color: #fff;
+}
+</style>

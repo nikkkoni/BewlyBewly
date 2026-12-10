@@ -42,6 +42,6 @@ defineProps<{
 }
 
 .b-settings-item + .b-settings-item {
-  --uno: "border-t-1 border-$bew-border-color";
+  border-top: 1px solid color-mix(in srgb, var(--bew-glass-border) 78%, transparent);
 }
 </style>

@@ -171,10 +171,11 @@ defineExpose({ initData })
         <ul flex="~ col gap-2">
           <li v-for="rankingType in rankingTypes" :key="rankingType.id">
             <a
-              :class="{ active: activatedRankingType.id === rankingType.id }"
-              px-4 lh-30px h-30px hover:bg="$bew-fill-2" w-inherit
-              block rounded="$bew-radius" cursor-pointer transition="all 300 ease-out"
-              hover:scale-105 un-text="$bew-text-1"
+              class="ranking-type-item"
+              :class="{ 'active bew-glass-control--tinted': activatedRankingType.id === rankingType.id }"
+              px-4 lh-28px h-30px w-inherit
+              block rounded-full cursor-pointer
+              un-text="$bew-text-1"
               @click="activatedRankingType = rankingType"
             >{{ rankingType.name }}</a>
           </li>
@@ -253,8 +254,27 @@ defineExpose({ initData })
 </template>
 
 <style lang="scss" scoped>
-.active {
-  --uno: "scale-110 bg-$bew-theme-color-auto text-$bew-text-auto shadow-$bew-shadow-2";
+.ranking-type-item {
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-in) var(--bew-glass-ease);
+
+  &:not(.active):hover {
+    background-color: var(--bew-fill-2);
+    transform: scale(1.03);
+  }
+}
+
+.active.bew-glass-control--tinted {
+  background-color: var(--bew-theme-color);
+  border-color: rgb(255 255 255 / 28%);
+  color: #fff;
+  transform: scale(1.04);
 }
 
 .hide {

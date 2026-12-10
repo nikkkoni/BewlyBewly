@@ -78,20 +78,50 @@ function switchPage(useOriginalBiliPage: boolean) {
 </template>
 
 <style lang="scss" scoped>
+.bewly-bili-switcher-button {
+  transition: color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 8px 0;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: center;
+    transition:
+      transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+      opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+    @media (min-width: 1024px) {
+      inset: auto 12px 0;
+    }
+  }
+
+  &:hover:not(.active)::after {
+    opacity: 0.32;
+    transform: scaleX(0.45);
+  }
+}
+
 .force-white-icon .bewly-bili-switcher-button {
-  --uno: "text-white";
+  color: rgb(255 255 255 / 72%);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 42%);
+
+  &:hover,
+  &.active {
+    color: white;
+  }
 }
 
 .active {
   --uno: "text-$bew-text-1";
 
   &::after {
-    content: "";
-    position: absolute;
-    inset: auto 12px 0;
-    height: 2px;
-    border-radius: 2px;
-    background: currentColor;
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 </style>

@@ -77,7 +77,6 @@ function toggleHideSidebar(hide: boolean) {
       flex="~ gap-2 col justify-center items-center"
       pointer-events-auto
       p-2 rounded-30px
-      duration-300
     >
       <Tooltip :content="isDark ? $t('dock.dark_mode') : $t('dock.light_mode')" placement="left">
         <Button
@@ -120,22 +119,42 @@ function toggleHideSidebar(hide: boolean) {
 </template>
 
 <style lang="scss" scoped>
+.sidebar-content {
+  transition:
+    transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
 .ctrl-btn {
   --b-button-width: 40px;
   --b-button-height: 40px;
   --b-button-border-width: 1px;
+  --b-button-border-color: var(--bew-glass-border);
   --b-button-color: var(--bew-glass-control);
-  --b-button-color-hover: var(--bew-glass-hover);
+  --b-button-color-hover: var(--bew-glass-control-hover);
   --b-button-shadow: var(--bew-glass-control-edge);
-  --b-button-shadow-hover: var(--bew-glass-control-edge);
+  --b-button-shadow-hover: var(--bew-glass-control-edge), var(--bew-shadow-1);
   --b-button-shadow-active: var(--bew-glass-control-edge);
+
+  transition:
+    transform 240ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
 
   svg {
     --uno: "w-20px h-20px shrink-0";
   }
 
   &::after {
-    // safety area
+    // safety area (on child Button, leaving .sidebar-content.bew-glass-surface::after rim intact)
     --uno: "content-empty absolute w-[calc(100%+12px)] h-[calc(100%+12px)] left--6px right--6px z--1";
   }
 }

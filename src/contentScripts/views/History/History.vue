@@ -320,12 +320,12 @@ function handleMouseEnter(item: HistoryItem) {
 
               <span
                 v-if="historyItem.history.business !== HistoryBusiness.ARCHIVE"
+                class="bew-glass-badge history-type-badge"
                 pos="absolute right-0 top-0"
-                bg="$bew-theme-color"
-                text="xs white"
-                p="x-2 y-1"
-                m-1
-                rounded="$bew-radius-half"
+                text="!white xs"
+                p="x-2 y-0.75"
+                m="1.5"
+                rounded-full
               >
                 <template
                   v-if="historyItem.history.business === HistoryBusiness.LIVE"
@@ -344,12 +344,12 @@ function handleMouseEnter(item: HistoryItem) {
                   historyItem.history.business === HistoryBusiness.ARCHIVE
                     || historyItem.history.business === HistoryBusiness.PGC
                 "
+                class="bew-glass-badge"
                 pos="absolute bottom-0 right-0"
-                bg="black opacity-60"
                 m="2"
-                p="x-2 y-1"
-                text="white xs"
-                rounded-8
+                p="x-2 y-0.75"
+                text="!white xs"
+                rounded-full
               >
                 <!--  When progress = -1 means that the user watched the full video -->
                 {{
@@ -485,16 +485,20 @@ function handleMouseEnter(item: HistoryItem) {
     </main>
 
     <aside relative w="full md:40% lg:30% xl:25%" order="1 md:2 lg:2">
-      <div pos="sticky top-120px" flex="~ col gap-4" justify-start my-10 w-full>
+      <div
+        class="bew-glass-surface"
+        pos="sticky top-120px" flex="~ col gap-4" justify-start my-10 p-4
+        rounded="$bew-radius" w-full
+      >
         <input
           v-model.lazy.trim="keyword"
           type="text"
           :placeholder="t('history.search_watch_history')"
+          class="history-search-input bew-glass-control"
           p="x-14px"
           lh-35px h-35px
           rounded="$bew-radius"
-          bg="$bew-content-solid"
-          shadow="$bew-shadow-1"
+          text="$bew-text-1"
           outline-none
           w-full
           @keyup.enter="handleSearch"
@@ -548,4 +552,21 @@ function handleMouseEnter(item: HistoryItem) {
 </template>
 
 <style lang="scss" scoped>
+.bew-glass-badge.history-type-badge {
+  background-color: color-mix(in srgb, var(--bew-theme-color) 82%, rgb(18 18 22));
+}
+
+.history-search-input {
+  &::placeholder {
+    color: var(--bew-text-3);
+  }
+
+  &:hover {
+    background-color: var(--bew-glass-control-hover);
+  }
+
+  &:focus {
+    border-color: var(--bew-theme-color);
+  }
+}
 </style>

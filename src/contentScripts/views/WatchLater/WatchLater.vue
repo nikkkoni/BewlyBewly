@@ -216,13 +216,12 @@ function handleMouseEnter(item: VideoItem) {
                   {{ calcCurrentTime(item.duration) }}
                 </div> -->
                 <div
-
+                  class="bew-glass-badge"
                   pos="absolute bottom-0 right-0"
-                  bg="black opacity-60"
                   m="2"
-                  p="x-2 y-1"
-                  text="white xs"
-                  rounded-8
+                  p="x-2 y-0.75"
+                  text="!white xs"
+                  rounded-full
                 >
                   <!--  When progress = -1 means that the user watched the full video -->
                   {{
@@ -318,11 +317,13 @@ function handleMouseEnter(item: VideoItem) {
 
     <aside relative w="full md:40% lg:30% xl:25%" order="1 md:2 lg:2">
       <div
+        class="bew-glass-surface"
         pos="sticky top-120px"
         w-full h="230px md:[calc(100vh-160px)]"
         my-10
         rounded="$bew-radius"
         overflow-hidden
+        isolate
       >
         <!-- Frosted Glass Cover -->
         <div

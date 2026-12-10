@@ -119,9 +119,7 @@ function getLvIcon(level: number, isSigma: boolean = false): string {
 <template>
   <div
     class="bew-glass-surface"
-    p-4 rounded="$bew-radius" w-300px z--1 bg="$bew-elevated-alt"
-    border="1 $bew-border-color"
-    shadow="[var(--bew-shadow-3),var(--bew-shadow-edge-glow-1)]"
+    p-4 rounded="$bew-radius" w-300px z--1
   >
     <div
       text="xl" flex="~ items-center justify-center"
@@ -239,22 +237,22 @@ function getLvIcon(level: number, isSigma: boolean = false): string {
     </div>
 
     <div
+      class="bew-glass-surface--subtle"
       flex="~ justify-between col gap-1"
-      mb-2 p-2 bg="$bew-fill-alt" rounded="$bew-radius"
-      shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-1)]"
+      mb-2 p-2 rounded="$bew-radius"
     >
       <a
         v-for="item in otherLinks.filter((_, index) => index <= 1)"
         :key="item.url"
+        class="menu-row group"
         :href="item.url"
         target="_blank"
-        p="x-4 y-2" flex="~ items-center justify-between"
-        rounded="$bew-radius"
-        duration-300
+        p="x-3.5 y-2" flex="~ items-center justify-between"
+        rounded="10px"
         bg="hover:$bew-fill-2"
       >
         <div flex="~ items-center gap-2">
-          <div :class="item.icon" text="$bew-text-2" />
+          <div :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
           {{ item.name }}
         </div>
         <div i-mingcute:arrow-right-line />
@@ -262,32 +260,33 @@ function getLvIcon(level: number, isSigma: boolean = false): string {
     </div>
 
     <div
+      class="bew-glass-surface--subtle"
       flex="~ justify-between col gap-1"
-      p-2 bg="$bew-fill-alt" rounded="$bew-radius"
-      shadow="[var(--bew-shadow-edge-glow-1),var(--bew-shadow-1)]"
+      p-2 rounded="$bew-radius"
     >
       <a
         v-for="item in otherLinks.filter((_, index) => index > 1)"
         :key="item.url"
+        class="menu-row group"
         :href="item.url"
         target="_blank"
-        p="x-4 y-2" flex="~ items-center justify-between"
-        rounded="$bew-radius"
-        duration-300
+        p="x-3.5 y-2" flex="~ items-center justify-between"
+        rounded="10px"
         hover:bg="$bew-fill-2"
       >
         <div flex="~ items-center gap-2">
-          <div :class="item.icon" text="$bew-text-2" />
+          <div :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
           {{ item.name }}
         </div>
         <div i-mingcute:arrow-right-line />
       </a>
       <div
+        class="menu-row"
         text="$bew-error-color"
-        p="x-4 y-2" flex="~ items-center"
-        rounded="$bew-radius"
-        duration-300 cursor-pointer
-        hover:bg="$bew-fill-2"
+        p="x-3.5 y-2" flex="~ items-center"
+        rounded="10px"
+        cursor-pointer
+        hover:bg="$bew-error-10"
         @click="logout()"
       >
         <div i-solar:logout-2-bold-duotone text="$bew-error-60" mr-2 />
@@ -306,13 +305,29 @@ function getLvIcon(level: number, isSigma: boolean = false): string {
   --uno: "fill-#c9ccd0";
 }
 
+.menu-row {
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
 .channel-info-item {
-  --uno: "p-2 m-0 rounded-$bew-radius text-sm flex flex-col items-center transition-all duration-300";
-  --uno: "bg-$bew-fill-alt hover:bg-$bew-fill-2";
-  --uno: "shadow-[var(--bew-shadow-edge-glow-1),var(--bew-shadow-1)]";
+  --uno: "p-2 m-0 rounded-$bew-radius text-sm flex flex-col items-center";
+  background-color: var(--bew-glass-surface-subtle-bg);
+  border: 1px solid var(--bew-glass-border);
+  box-shadow: var(--bew-shadow-edge-glow-1);
+  transition:
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover {
+    background-color: var(--bew-fill-2);
+    transform: translateY(-1px);
+  }
 
   > * {
-    --uno: "transition-all duration-300";
+    transition: color var(--bew-glass-tempo-out) var(--bew-glass-ease);
   }
 
   .num {

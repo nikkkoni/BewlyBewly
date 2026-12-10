@@ -192,9 +192,10 @@ function isMusic(item: FavoriteResource) {
         {{ selectedCategory?.title }}
       </h3> -->
       <div
-        fixed z-10 absolute p-2 flex="~ gap-2"
+        class="bew-glass-surface favorites-ctrl-bar"
+        fixed z-10 p-2 flex="~ gap-2"
         items-center
-        bg="$bew-elevated-solid" rounded="$bew-radius" shadow="$bew-shadow-2" mt--2 transition="all 300 ease-in-out"
+        rounded="$bew-radius" mt--2
         :class="{ hide: shouldMoveCtrlBarUp }"
       >
         <Select v-model="selectedCategory" w-150px :options="categoryOptions" @change="(val: FavoriteCategory) => changeCategory(val)" />
@@ -241,10 +242,11 @@ function isMusic(item: FavoriteResource) {
             >
               <template #coverTopLeft>
                 <button
-                  p="x-2 y-1" m="1"
-                  rounded="$bew-radius"
+                  class="bew-glass-badge unfavorite-btn"
+                  p="x-2 y-1" m="1.5"
+                  rounded-full
                   text="!white xl"
-                  bg="black opacity-60 hover:$bew-error-color-80"
+                  cursor-pointer
                   @click.prevent.stop="handleUnfavorite(item)"
                 >
                   <Tooltip :content="$t('favorites.unfavorite')" placement="bottom" type="dark">
@@ -271,11 +273,13 @@ function isMusic(item: FavoriteResource) {
 
     <aside relative w="full md:40% lg:30% xl:25%" class="hidden md:block" order="1 md:2 lg:2">
       <div
+        class="bew-glass-surface"
         pos="sticky top-120px"
         w-full h="auto md:[calc(100vh-160px)]"
         my-10
         rounded="$bew-radius"
         overflow-hidden
+        isolate
       >
         <!-- Frosted Glass Cover -->
         <div
@@ -358,6 +362,18 @@ function isMusic(item: FavoriteResource) {
 </template>
 
 <style lang="scss" scoped>
+.favorites-ctrl-bar {
+  transition: transform var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
+.bew-glass-badge.unfavorite-btn {
+  transition: background-color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  &:hover {
+    background-color: var(--bew-error-color-80);
+  }
+}
+
 .hide {
   transform: translateY(-70px);
 }
