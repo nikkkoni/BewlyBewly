@@ -5,8 +5,15 @@ import { createApp, h, KeepAlive, nextTick, ref } from 'vue'
 
 import LiquidGlass from '../components/LiquidGlass.vue'
 import { settings } from '../logic'
-import { observeFirefoxGlass, supportsFirefoxGlass } from '../utils/firefoxGlass'
+import {
+  acquireFirefoxLiveSlot,
+  getFirefoxSurfacePriority,
+  observeFirefoxGlass,
+  shouldUseFirefoxLiveRefraction,
+  supportsFirefoxGlass,
+} from '../utils/firefoxGlass'
 import { glassLensDataUrl, glassShadingDataUrl } from '../utils/glassLens'
+import { subscribeGlassScrollActivity } from '../utils/glassMotion'
 
 vi.mock('../logic', async () => {
   const { ref } = await import('vue')
@@ -15,15 +22,25 @@ vi.mock('../logic', async () => {
 vi.mock('../utils/firefoxGlass', () => ({
   supportsFirefoxGlass: vi.fn(() => true),
   observeFirefoxGlass: vi.fn(),
+  shouldUseFirefoxLiveRefraction: vi.fn(() => true),
+  getFirefoxSurfacePriority: vi.fn(() => 95),
+  acquireFirefoxLiveSlot: vi.fn(),
 }))
 vi.mock('../utils/glassLens', () => ({
   glassLensDataUrl: vi.fn(() => 'data:image/png;base64,AA=='),
   glassShadingDataUrl: vi.fn(() => 'data:image/png;base64,BB=='),
 }))
+vi.mock('../utils/glassMotion', () => ({
+  subscribeGlassScrollActivity: vi.fn(),
+}))
 
 const frames = new Map<number, FrameRequestCallback>()
 const mediaQueries = new Map<string, EventTarget & { matches: boolean }>()
 const sceneStops: (() => void)[] = []
+const slotStops: (() => void)[] = []
+const slotGrantCallbacks: ((granted: boolean) => void)[] = []
+const scrollActivityCallbacks: ((scrolling: boolean) => void)[] = []
+const scrollActivityStops: (() => void)[] = []
 let app: ReturnType<typeof createApp> | undefined
 let host: HTMLDivElement
 let nextFrame = 0
@@ -33,11 +50,30 @@ beforeEach(() => {
   frames.clear()
   mediaQueries.clear()
   sceneStops.length = 0
+  slotStops.length = 0
+  slotGrantCallbacks.length = 0
+  scrollActivityCallbacks.length = 0
+  scrollActivityStops.length = 0
   nextFrame = 0
   settings.value.firefoxPreferScrollSync = false
   Reflect.deleteProperty(settings.value, 'firefoxWebGL')
   document.documentElement.classList.remove('dark')
   vi.mocked(supportsFirefoxGlass).mockReturnValue(true)
+  vi.mocked(shouldUseFirefoxLiveRefraction).mockReturnValue(true)
+  vi.mocked(getFirefoxSurfacePriority).mockReturnValue(95)
+  vi.mocked(acquireFirefoxLiveSlot).mockImplementation((_root, _el, _priority, onGrantChange) => {
+    slotGrantCallbacks.push(onGrantChange)
+    onGrantChange(true)
+    const stop = vi.fn()
+    slotStops.push(stop)
+    return stop
+  })
+  vi.mocked(subscribeGlassScrollActivity).mockImplementation((_root, onChange) => {
+    scrollActivityCallbacks.push(onChange)
+    const stop = vi.fn()
+    scrollActivityStops.push(stop)
+    return stop
+  })
   vi.mocked(observeFirefoxGlass).mockImplementation((_element, publish) => {
     publish([{ id: 'test-scene', backgroundImage: 'none', backgroundPosition: '0px 0px', backgroundSize: '300px 100px', clipPath: 'none' }])
     const stop = vi.fn(() => publish([]))
@@ -229,6 +265,7 @@ describe('retained liquid glass renderers', () => {
     expect(Number.parseFloat(glass().style.getPropertyValue('--lens-rim-angle'))).toBeGreaterThan(135)
     expect(Number.parseFloat(glass().style.getPropertyValue('--lens-hover'))).toBeGreaterThan(0)
     expect(Number.parseFloat(glass().style.getPropertyValue('--lens-press'))).toBeGreaterThan(0)
+    window.dispatchEvent(new Event('pointerup'))
 
     props.value.strength = 19
     props.value.frost = 4
@@ -288,5 +325,112 @@ describe('retained liquid glass renderers', () => {
     }
     for (const path of ['../utils/firefoxGlassWebGL.ts', '../utils/glassWebGLGeometry.ts', '../vendor/glassRasterizer.js', '../vendor/glassRasterizer.d.ts'])
       expect(existsSync(new URL(path, import.meta.url))).toBe(false)
+  })
+
+  it('routes tier="micro" to frost fallback on Firefox modes while preserving Chromium SVG refraction', async () => {
+    await mountGlass({ variant: 'control', tier: 'micro' })
+    expect(glass().dataset.glassTier).toBe('micro')
+    expect(glass().dataset.refraction).toBe('fallback')
+    expect(glass().dataset.glassMode).toBe('frost')
+    expect(acquireFirefoxLiveSlot).not.toHaveBeenCalled()
+    expect(observeFirefoxGlass).not.toHaveBeenCalled()
+
+    settings.value.firefoxPreferScrollSync = true
+    await settle()
+    expect(glass().dataset.refraction).toBe('fallback')
+    expect(glass().dataset.glassMode).toBe('frost')
+    expect(glass().querySelector('feOffset')).toBeNull()
+
+    app!.unmount()
+    app = undefined
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Chrome/140.0')
+    vi.mocked(supportsFirefoxGlass).mockReturnValue(false)
+    await mountGlass({ variant: 'control', tier: 'micro' })
+    expect(glass().dataset.glassTier).toBe('micro')
+    expect(glass().dataset.refraction).toBe('svg')
+    expect(glass().dataset.glassMode).toBe('refract')
+  })
+
+  it('falls back cleanly when a Firefox live slot is denied and toggles observation without leaks', async () => {
+    vi.mocked(acquireFirefoxLiveSlot).mockImplementation((_root, _el, _priority, onGrantChange) => {
+      slotGrantCallbacks.push(onGrantChange)
+      onGrantChange(false)
+      const stop = vi.fn()
+      slotStops.push(stop)
+      return stop
+    })
+    await mountGlass({ variant: 'popover' })
+    expect(glass().dataset.refraction).toBe('fallback')
+    expect(glass().dataset.glassMode).toBe('frost')
+    expect(observeFirefoxGlass).not.toHaveBeenCalled()
+
+    slotGrantCallbacks[0](true)
+    slotGrantCallbacks[0](true)
+    await settle()
+    expect(observeFirefoxGlass).toHaveBeenCalledTimes(1)
+    expect(glass().dataset.refraction).toBe('firefox')
+
+    slotGrantCallbacks[0](false)
+    await settle()
+    expect(sceneStops[0]).toHaveBeenCalledTimes(1)
+    expect(scrollActivityStops[0]).toHaveBeenCalledTimes(1)
+    expect(glass().dataset.refraction).toBe('fallback')
+
+    slotGrantCallbacks[0](true)
+    await settle()
+    expect(observeFirefoxGlass).toHaveBeenCalledTimes(2)
+    expect(glass().dataset.refraction).toBe('firefox')
+
+    app!.unmount()
+    app = undefined
+    expect(sceneStops[1]).toHaveBeenCalledTimes(1)
+    expect(scrollActivityStops[1]).toHaveBeenCalledTimes(1)
+    expect(slotStops[0]).toHaveBeenCalledTimes(1)
+  })
+
+  it('downgrades Firefox live mode to single-pass achromatic displacement while scrolling and restores 3 passes at rest', async () => {
+    await mountGlass()
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(3)
+    expect(glass().dataset.glassFirefoxScrolling).toBeUndefined()
+
+    scrollActivityCallbacks[0](true)
+    await settle()
+    expect(glass().dataset.glassFirefoxScrolling).toBe('true')
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(1)
+    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('52')
+    expect(glass().querySelector<HTMLElement>('.lens-scene')?.style.willChange).toBe('transform')
+
+    scrollActivityCallbacks[0](false)
+    await settle()
+    expect(glass().dataset.glassFirefoxScrolling).toBeUndefined()
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(3)
+    expect(glass().querySelector<HTMLElement>('.lens-scene')?.style.willChange).toBe('')
+  })
+
+  it('flattens Chromium feDisplacementMap scales by 0.86 on active press without regenerating maps and restores on release', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Chrome/140.0')
+    vi.mocked(supportsFirefoxGlass).mockReturnValue(false)
+    await mountGlass({ variant: 'control', interactive: true })
+    vi.spyOn(glass(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 100))
+    const mapsBefore = vi.mocked(glassLensDataUrl).mock.calls.length
+    const scales = () => Array.from(glass().querySelectorAll('feDisplacementMap'), node => Number(node.getAttribute('scale')))
+
+    expect(scales().map(v => Number(v.toFixed(3)))).toEqual([63, 56, 49])
+    const parent = glass().parentElement!
+    parent.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse', clientX: 120, clientY: 50 }))
+    await settle()
+    expect(scales().map(v => Number(v.toFixed(3)))).toEqual([63, 56, 49])
+
+    parent.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType: 'mouse', button: 0, clientX: 120, clientY: 50 }))
+    await settle()
+    expect(scales()[0]).toBeCloseTo(56 * 0.86 * 1.125, 3)
+    expect(scales()[1]).toBeCloseTo(56 * 0.86, 3)
+    expect(scales()[2]).toBeCloseTo(56 * 0.86 * 0.875, 3)
+    expect(Number.parseFloat(glass().style.getPropertyValue('--lens-glow'))).toBeGreaterThan(0)
+    expect(glassLensDataUrl).toHaveBeenCalledTimes(mapsBefore)
+
+    window.dispatchEvent(new Event('pointerup'))
+    await settle()
+    expect(scales().map(v => Number(v.toFixed(3)))).toEqual([63, 56, 49])
   })
 })

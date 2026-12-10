@@ -177,6 +177,9 @@ onBeforeUnmount(detachWindowRelease)
           <LiquidGlass
             class="bew-slider__thumb-glass"
             variant="lens"
+            tier="micro"
+            :neighbors="false"
+            :can-melt="false"
             :strength="58"
             :bevel="12"
             :frost="0"

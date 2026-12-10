@@ -625,6 +625,8 @@ defineExpose({
                 <LiquidGlass
                   class="login-glass"
                   variant="control"
+                  tier="micro"
+                  :can-melt="false"
                   interactive
                   :disabled="settings.disableFrostedGlass"
                   :reduced="settings.reduceFrostedGlassBlur"

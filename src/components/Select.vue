@@ -118,6 +118,7 @@ onBeforeUnmount(() => {
       <LiquidGlass
         class="bew-select__glass"
         variant="control"
+        tier="micro"
         interactive
         :frost="0.3"
         :bevel="16"

@@ -12,6 +12,7 @@ import {
   useGlassSpring,
   useSlidingGlassLens,
 } from '../composables/useGlassSpring'
+import { registerGlassNeighbor } from '../utils/glassNeighbors'
 
 function pointerEvt(type: string, init: Record<string, any> = {}): Event {
   return Object.assign(new Event(type, { bubbles: true, composed: true }), {
@@ -332,5 +333,147 @@ describe('useGlassSpring and interaction helpers', () => {
     expect(lens.style.value.transform).toBe('translate3d(6.00px, 204.00px, 0)')
     expect(frames.size).toBe(0)
     scope.stop()
+  })
+
+  it('ramps --lens-glow smoothly across hover and press and clears it at rest', () => {
+    const el = document.createElement('button')
+    document.body.appendChild(el)
+    Object.defineProperty(el, 'offsetWidth', { value: 100 })
+    Object.defineProperty(el, 'offsetHeight', { value: 40 })
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 40,
+      right: 100,
+      bottom: 40,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+
+    const elRef = ref<HTMLElement | null>(el)
+    const scope = effectScope()
+    const motion = scope.run(() => useGlassMotion(elRef))!
+    expect(motion.style.value).toEqual({})
+
+    el.dispatchEvent(pointerEvt('pointerenter', { clientX: 50, clientY: 20 }))
+    flushFrames(60)
+    const hoverGlow = Number.parseFloat((motion.style.value as Record<string, string>)['--lens-glow'])
+    expect(hoverGlow).toBeCloseTo(0.42, 2)
+
+    el.dispatchEvent(pointerEvt('pointerdown', { clientX: 50, clientY: 20 }))
+    flushFrames(60)
+    const pressGlow = Number.parseFloat((motion.style.value as Record<string, string>)['--lens-glow'])
+    expect(pressGlow).toBeGreaterThan(hoverGlow)
+    expect(pressGlow).toBeCloseTo(1, 2)
+
+    window.dispatchEvent(pointerEvt('pointerup'))
+    el.dispatchEvent(pointerEvt('pointerleave'))
+    flushFrames(260)
+    expect(motion.glow.value).toBe(0)
+    expect(motion.style.value).toEqual({})
+    expect(frames.size).toBe(0)
+
+    scope.stop()
+    el.remove()
+  })
+
+  it('expands pull reach beside a registered melt peer, applies sympathy/recoil on snap-apart, and suppresses under reduced motion', () => {
+    const leftBtn = document.createElement('button')
+    const rightBtn = document.createElement('button')
+    document.body.append(leftBtn, rightBtn)
+    Object.defineProperty(leftBtn, 'offsetWidth', { value: 100 })
+    Object.defineProperty(leftBtn, 'offsetHeight', { value: 40 })
+    Object.defineProperty(rightBtn, 'offsetWidth', { value: 100 })
+    Object.defineProperty(rightBtn, 'offsetHeight', { value: 40 })
+
+    let leftX = 0
+    vi.spyOn(leftBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      left: leftX,
+      top: 0,
+      width: 100,
+      height: 40,
+      right: leftX + 100,
+      bottom: 40,
+      x: leftX,
+      y: 0,
+      toJSON: () => ({}),
+    }))
+    vi.spyOn(rightBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 110,
+      top: 0,
+      width: 100,
+      height: 40,
+      right: 210,
+      bottom: 40,
+      x: 110,
+      y: 0,
+      toJSON: () => ({}),
+    })
+
+    const unregLeft = registerGlassNeighbor(leftBtn)
+    const unregRight = registerGlassNeighbor(rightBtn)
+    const scope = effectScope()
+    const leftMotion = scope.run(() => useGlassMotion(ref<HTMLElement | null>(leftBtn)))!
+    const rightMotion = scope.run(() => useGlassMotion(ref<HTMLElement | null>(rightBtn)))!
+
+    leftBtn.dispatchEvent(pointerEvt('pointerdown', { clientX: 50, clientY: 20 }))
+    window.dispatchEvent(pointerEvt('pointermove', { clientX: 130, clientY: 20 }))
+    flushFrames(24)
+    const stretched = parseTransform(leftMotion.style.value.transform)
+    expect(stretched.tx).toBeGreaterThan(8)
+    expect(stretched.tx).toBeLessThanOrEqual(14)
+    expect(document.body.querySelector('.bew-glass-melt-bridge')).not.toBeNull()
+    const peerSympathy = parseTransform(rightMotion.style.value.transform)
+    expect(peerSympathy.tx).toBeLessThan(0)
+    expect(peerSympathy.tx).toBeGreaterThanOrEqual(-3.65)
+    // Sympathy translation stays decoupled from rubber-band drag stretchX (no double-counting).
+    expect(peerSympathy.sx).toBeLessThanOrEqual(1.05)
+    expect(peerSympathy.sy).toBeGreaterThanOrEqual(0.97)
+
+    // Pull past the 20px break threshold while held to trigger snap-apart recoil on both peers.
+    leftX = -14
+    window.dispatchEvent(pointerEvt('pointermove', { clientX: 55, clientY: 20 }))
+    flushFrames(3)
+    expect(document.body.querySelector('.bew-glass-melt-bridge')).toBeNull()
+    const afterSnap = parseTransform(leftMotion.style.value.transform)
+    expect(afterSnap.tx).toBeLessThan(stretched.tx)
+    expect(afterSnap.sx).not.toBeCloseTo(afterSnap.sy, 2)
+    expect(parseTransform(rightMotion.style.value.transform).tx).toBeGreaterThan(0)
+
+    window.dispatchEvent(pointerEvt('pointerup'))
+    flushFrames(280)
+    expect(leftMotion.style.value).toEqual({})
+    expect(rightMotion.style.value).toEqual({})
+
+    // Direct max sympathy applies only sympathyTx + sympathySx without drag rubber-band stretch.
+    rightMotion.setSympathyOffset({ tx: -3.6, ty: 0, sx: 1.048, sy: 0.9768 })
+    flushFrames(40)
+    const maxSympathy = parseTransform(rightMotion.style.value.transform)
+    expect(maxSympathy.tx).toBeCloseTo(-3.6, 1)
+    expect(maxSympathy.sx).toBeCloseTo(1.048, 3)
+    expect(maxSympathy.sy).toBeCloseTo(0.9768, 3)
+    rightMotion.setSympathyOffset({ tx: 0, ty: 0, sx: 1, sy: 1 })
+    flushFrames(200)
+    expect(rightMotion.style.value).toEqual({})
+
+    // Reduced motion suppresses glow, sympathy, recoil, and melt bridge creation.
+    reducedMotion = true
+    leftX = 0
+    leftMotion.setSympathyOffset({ tx: -3, ty: 0, sx: 1.04, sy: 0.96 })
+    leftMotion.triggerRecoil(-150, 0)
+    leftBtn.dispatchEvent(pointerEvt('pointerenter', { clientX: 50, clientY: 20 }))
+    leftBtn.dispatchEvent(pointerEvt('pointerdown', { clientX: 50, clientY: 20 }))
+    window.dispatchEvent(pointerEvt('pointermove', { clientX: 110, clientY: 20 }))
+    expect(leftMotion.style.value).toEqual({})
+    expect(leftMotion.glow.value).toBe(0)
+    expect(document.body.querySelector('.bew-glass-melt-bridge')).toBeNull()
+
+    scope.stop()
+    unregLeft()
+    unregRight()
+    leftBtn.remove()
+    rightBtn.remove()
   })
 })

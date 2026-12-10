@@ -185,6 +185,8 @@ function handleConfirm() {
               <LiquidGlass
                 class="dialog-close__glass"
                 variant="control"
+                tier="micro"
+                :can-melt="false"
                 interactive
                 :bevel="14"
                 :strength="42"

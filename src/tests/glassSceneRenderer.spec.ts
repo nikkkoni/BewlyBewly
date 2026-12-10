@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { GlassSceneLayer } from '../utils/firefoxGlass'
-import { createGlassSceneRenderer } from '../utils/glassSceneRenderer'
+import { createGlassSceneRenderer, setScrollingHint } from '../utils/glassSceneRenderer'
 
 const layer: GlassSceneLayer = {
   id: 'scene',
@@ -61,5 +61,40 @@ describe('glass scene rendering', () => {
     renderer.bind(layer.id, null)
     renderer.render([{ ...layer, backgroundPosition: '0px -120px' }])
     expect(replacement.style.backgroundPosition).toBe('0px -100px')
+  })
+
+  it('ignores sub-pixel position jitter below 0.25px until accumulated motion crosses the threshold', () => {
+    const renderer = createGlassSceneRenderer(vi.fn())
+    const element = document.createElement('span')
+    renderer.render([layer])
+    renderer.bind(layer.id, element)
+    const observer = new MutationObserver(() => {})
+    observer.observe(element, { attributes: true })
+    try {
+      renderer.render([{ ...layer, backgroundPosition: '0.1px -20.12px' }])
+      renderer.render([{ ...layer, backgroundPosition: '0.2px -20.24px' }])
+      expect(observer.takeRecords()).toHaveLength(0)
+      expect(element.style.backgroundPosition).toBe('0px -20px')
+
+      renderer.render([{ ...layer, backgroundPosition: '0.2px -20.3px' }])
+      expect(observer.takeRecords()).toHaveLength(1)
+      expect(element.style.backgroundPosition).toBe('0.2px -20.3px')
+
+      renderer.render([{ ...layer, backgroundPosition: '0.25px -20.35px', clipPath: 'inset(4px 0px 0px 0px)' }])
+      expect(element.style.backgroundPosition).toBe('0.25px -20.35px')
+      expect(element.style.clipPath).toBe('inset(4px 0px 0px 0px)')
+    }
+    finally {
+      observer.disconnect()
+    }
+  })
+
+  it('toggles will-change strictly while scrolling is active', () => {
+    const container = document.createElement('span')
+    setScrollingHint(container, true)
+    expect(container.style.willChange).toBe('transform')
+    setScrollingHint(container, false)
+    expect(container.style.willChange).toBe('')
+    expect(() => setScrollingHint(null, true)).not.toThrow()
   })
 })

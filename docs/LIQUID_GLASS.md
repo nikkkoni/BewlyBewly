@@ -115,6 +115,24 @@ Firefox 用 `document.mozSetImageElement()` 显式注册扩展 Shadow DOM 内的
 
 Firefox 这条路线重绘所选页面区域，而非读取浏览器完整合成结果；复杂原生页面的叠层、跨域 iframe 或第三方覆盖层可能与 Chromium 不完全一致。无法取得有效背景时保留磨砂回退。导航栏保持单层，文字面板使用适度填充以兼顾通透和可读性。
 
+### 邻近色反射、拖拽液态融合与按压光学反馈
+
+- **邻近边缘色反射（`MIRROR`，`src/utils/glassNeighbors.ts`）**：按 `ShadowRoot` / `Document` 使用 `WeakMap` 隔离注册表，最后一个节点卸载时完整移除监听、定时器、隐藏探针与浮层，**静止时不运行 `rAF` 或 `setInterval`**。色彩提取 `extractGlassChromaColor` 依次读取显式 `data-glass-neighbor-color`、`--bew-glass-tint-color`、`--b-button-color` 与 `backgroundColor`，遇到 `var(...)` 或现代色彩表达式时优先在**同一 ShadowRoot 内部**的缓存隐藏探针 `<span>` 解析主题变量（不污染 Light DOM）；自动过滤低透明（`alpha < 0.08`）与低彩度灰／白／黑表面（`chroma < 0.14`），仅允许带 `data-glass-neighbor-luminous="true"` 的亮白表面按 `0.28` 权重轻微参与。布局测量按 `400ms` 节流批量读取一次 `getBoundingClientRect()`（`resize` 与被动 `scroll` 监听仅在同根至少 2 个注册表面时挂载），拖拽期间则按单帧 `rAF` 合并刷新；为每个表面选取 `24–96px` 有效半径（默认 `80px`）内最强的前 2 个非祖先／非后代彩色邻居，写入 `--lens-mirror-{a,b}*` 并渲染遮罩边缘层 `.lens-mirror` 与柔和内壁漫反 `.lens-mirror-bleed`（深色模式使用 `screen` 混合）。`<LiquidGlass>` 对 `control` / `search` 变体默认开启 `neighbors`，禁玻璃、`.is-opaque` 与 `prefers-reduced-transparency: reduce` 下自动清除并隐藏。
+- **拖拽液态融合桥接（`melt`）**：在活跃凝胶拖拽移动达到 `>= 2px` 且 `prefers-reduced-motion` / 禁用毛玻璃均未开启时，`useGlassMotion` 会在邻近 `42px` 内存在可融合控件时将拉动上限从默认 `8px` 临时放宽至 `14px`（`control` 默认开启 `canMelt`，`Input`、开关／滑块拇指、关闭按钮与顶栏 `.login` 设为关闭）。`computeMeltBridgeGeometry` 采用 **`14px` 吸附 / `20px` 断开**迟滞阈值防抖，按四段三次贝塞尔生成凹面沙漏弯月体与外缘高光曲线，懒挂载单个根级 `position: fixed` 的 `.bew-glass-melt-bridge`（仅按桥接 `bounds` 裁切 `backdrop-filter` 与 `clip-path: path(...)`，叠加暗色外轮廓、暖色 `#ffebdb` 焦散与镜面高光线），并对静止邻居通过 `bindGlassMotionSympathy` 施加最高 `3.6px` 的面积守恒磁吸微倾；越过 `20px` 或松手时立即移除桥接节点并向双方注入反向阻尼回弹速度脉冲。
+- **按压亮度泛光与折射压平（`GLOW` + `×0.86`）**：`useGlassMotion` 新增独立平滑弹簧（`omega: 12, zeta: 0.9`）驱动 `--lens-glow`（静止 `0` → 悬停 `0.42` → 按压 `1.0`），对应 `.lens-glow` 顶部穹顶反光与底部 `#ffebdb` 暖焦散；未挂载 `useGlassMotion` 的 `<LiquidGlass interactive>` 表面在父节点无内联 `--lens-glow` 时自动本地补充该变量，不覆盖父级弹簧值。实际按压期间（`pointerdown` → `pointerup` / `pointercancel`，不含悬停或静止态），`<LiquidGlass>` 将 `feDisplacementMap` 的有效 `scale` 等比压平为 **`0.86×`**（保持三通道 RGB 色散对称且不重建 Canvas 位移贴图）。
+
+### Firefox 滚动同步与渲染延迟优化
+
+针对控件级 `<LiquidGlass>` 增多后 Firefox `-moz-element()` 重绘与主线程读／写交错导致的卡顿，管线补充了以下按需与分级措施（**仅作用于 Firefox 路径，Chromium 保留完整嵌套 SVG 实时折射**）：
+
+- **严格两阶段 Read → Write 调度（`src/utils/glassMotion.ts`）**：共享帧调度器支持 `{ read(context), write(result, context) }` 任务，同一 `rAF` 中先执行全部表面的读取再统一写入，并携带 `{ reason: 'scroll' | 'scrollend' | 'layout', scrollChanged, layoutChanged }` 上下文；共享单个被动 `resize` 与捕获 `scroll` / `scrollend` 监听，无订阅时立即取消待决 `rAF`。
+- **纯滚动增量几何快路径（`src/utils/glassGeometry.ts`）**：在视口不变且存在有效滚动偏移增量的纯 `scroll` 帧上，按 `-(ΔscrollX), -(ΔscrollY)` 算术平移缓存矩形并复用可见性／裁剪样式，跳过重复 `getBoundingClientRect()` / `getComputedStyle()`；遇到未缓存节点、`position: sticky`、跨滚动祖先绝对定位、新增滚动容器、零增量事件、`scrollend` 或布局失效时回退实时读取。
+- **节流延迟 DOM 变更处理（`createDeferredMutationHandler`）**：忽略 `.bew-liquid-glass` 与 `.bew-glass-melt-bridge` 内部及门户增删引发的自触发变更；滚动期间将背景重发现节流为至多每 `180ms` 一次，滚动结束（`scrollend` / 空闲）时补刷一次并在断开时清理定时器。
+- **视口裁剪与优先级实时槽位池（`src/utils/firefoxGlass.ts`）**：`acquireFirefoxLiveSlot` 为每个根维护单个共享 `IntersectionObserver`（`rootMargin: '48px 0px'`），在可见表面中按优先级（`chrome` 底边 `100`、`chrome` `95`、`modal` `90`、`popover` `85`、`search` `80`、`control` `70`、`lens` `60`，同级先到先得）最多分配 **`MAX_FIREFOX_LIVE_SURFACES = 8`** 个活跃 `-moz-element()` 槽位；离屏或超额表面释放引用并回退至带 `.lens-shading` / `.lens-rim` / `.lens-mirror` / `.lens-glow` 的磨砂玻璃，同时 `collectGlassSources` 跳过 `.bew-glass-melt-bridge`。
+- **仅限 Firefox 的 `tier="micro"` 分级与嵌套门控**：`Button`、`Input`、`Select` 触发器、`Radio` / `Slider` 拇指、`Dialog` / `Settings` 关闭按钮及顶栏 `.login` 标记为 `tier="micro"`，在 Firefox 两条折射路径下直接走轻量化磨砂弯月材质（保留烘焙光照、旋转描边、邻近色反射与完整弹簧动效）；`tier="auto"` 在 Firefox 曲面模式下亦通过 `shouldUseFirefoxLiveRefraction` 跳过 `variant="lens"` 与已嵌套在折射浮层／模态容器内的子表面。
+- **滚动期单通道无色散降级与轻量原生分段**：`subscribeGlassScrollActivity`（`scrollend` 搭配 `140ms` 空闲回退）驱动 Firefox 曲面模式在滚动中临时将三通道 RGB `feDisplacementMap` 降为单通道无色散位移（暴露诊断属性 `data-glass-firefox-scrolling="true"`），并仅在滚动中通过 `setScrollingHint` 为 `.lens-scene` 设置 `will-change: transform`（静止后恢复三通道并清空提示）；`.lens-scene-clip` 增加 `contain: layout paint style`，`glassSceneRenderer` 抑制 `< 0.25px` 子像素抖动写入。Firefox 132+ 原生路径传入静止 `strength` 给 `createFirefoxGlassFilter`，裁剪有效位移 `< 0.75px` 的微弱 `feOffset` 分区（保持对称性与 `<= 44` 上限，且按压 `0.86×` 不触发重建）。
+- **APZ 同步边界说明**：上述优化可显著降低主线程测量与 WebRender 重绘压力，但由于 Firefox 的 [APZ 异步滚动](https://firefox-source-docs.mozilla.org/performance/scroll-linked_effects.html) 仍可能先于主线程推进合成帧，默认 `-moz-element()` 曲面路径在重负载下无法在架构上保证零相位差；如需严格随合成器同步，仍建议在 **设置 → 常规 → 毛玻璃和性能** 中开启 **Firefox 优先滚动同步**（Firefox 132+）。
+
 ## 验证
 
 构建：`pnpm build`、`pnpm build-firefox`。类型检查：`pnpm typecheck --noEmit`。测试：`pnpm exec vitest run`。

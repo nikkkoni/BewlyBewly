@@ -3,11 +3,27 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 
 import { BASE_RIM_ANGLE, computeRimAngle, useGlassPressLight } from '~/composables/useGlassSpring'
 import { settings } from '~/logic'
-import type { GlassSceneLayer } from '~/utils/firefoxGlass'
-import { observeFirefoxGlass, supportsFirefoxGlass } from '~/utils/firefoxGlass'
+import {
+  acquireFirefoxLiveSlot,
+  type FirefoxGlassTier,
+  getFirefoxSurfacePriority,
+  type GlassSceneLayer,
+  observeFirefoxGlass,
+  shouldUseFirefoxLiveRefraction,
+  supportsFirefoxGlass,
+} from '~/utils/firefoxGlass'
 import { createFirefoxGlassFilter, type GlassOffsetGroup, supportsFirefoxBackdrop } from '~/utils/firefoxGlassFilter'
 import { glassLensDataUrl, glassShadingDataUrl } from '~/utils/glassLens'
-import { createGlassSceneRenderer } from '~/utils/glassSceneRenderer'
+import { subscribeGlassScrollActivity } from '~/utils/glassMotion'
+import {
+  applyGlassMirrorVars,
+  type GlassMirrorState,
+  type GlassRoot,
+  MIRROR_DEFAULT_REACH,
+  registerGlassNeighbor,
+  requestGlassMirrorRefresh,
+} from '~/utils/glassNeighbors'
+import { createGlassSceneRenderer, setScrollingHint } from '~/utils/glassSceneRenderer'
 import {
   clamp,
   GLASS_VARIANTS,
@@ -30,25 +46,45 @@ const props = withDefaults(defineProps<{
   interactive?: boolean
   active?: boolean
   clear?: boolean
+  neighbors?: boolean
+  neighborReach?: number
+  canMelt?: boolean
+  tier?: FirefoxGlassTier
 }>(), {
   variant: 'chrome',
   edges: 'all',
   interactive: false,
   active: false,
   clear: false,
+  neighbors: undefined,
+  neighborReach: MIRROR_DEFAULT_REACH,
+  canMelt: undefined,
+  tier: 'auto',
 })
 
 const REST_LIGHT_X = 22
 const REST_LIGHT_Y = 8
+const HOVER_GLOW_LEVEL = 0.42
+const PRESS_REFRACT_SCALE = 0.86
+const EMPTY_MIRROR: GlassMirrorState = { a: null, b: null }
 
 const surface = ref<HTMLElement>()
+const sceneContainer = ref<HTMLElement | null>(null)
 const parentRef = ref<HTMLElement | null>(null)
 const size = ref({ width: 0, height: 0 })
 const mapUrl = ref<string>()
 const shadingUrl = ref<string>()
-const mode = ref<'svg' | 'firefox-native' | 'firefox' | 'fallback'>('fallback')
+const baseMode = ref<'svg' | 'firefox-native' | 'firefox' | 'fallback'>('fallback')
+const mode = computed<'svg' | 'firefox-native' | 'firefox' | 'fallback'>(() => {
+  if (props.tier === 'micro' && (baseMode.value === 'firefox' || baseMode.value === 'firefox-native'))
+    return 'fallback'
+  return baseMode.value
+})
 const active = ref(true)
 const isDark = ref(false)
+const isPressed = ref(false)
+const firefoxSlotGranted = ref(false)
+const isFirefoxScrolling = ref(false)
 const sceneLayers = shallowRef<GlassSceneLayer[]>([])
 const offsetGroups = shallowRef<GlassOffsetGroup[]>([])
 const sceneRenderer = createGlassSceneRenderer(layers => sceneLayers.value = layers)
@@ -64,6 +100,7 @@ const baseStrength = computed(() =>
   props.strength ?? (props.edges === 'bottom' ? preset.value.bottomStrength : preset.value.strength),
 )
 const strength = computed(() => props.reduced ? baseStrength.value * 0.5 : baseStrength.value)
+const displayStrength = computed(() => isPressed.value ? strength.value * PRESS_REFRACT_SCALE : strength.value)
 const baseFrost = computed(() =>
   props.frost ?? (props.edges === 'bottom' ? preset.value.bottomFrost : preset.value.frost),
 )
@@ -73,7 +110,9 @@ const dispersion = computed(() => {
     return 0
   return Math.max(0, props.dispersion ?? preset.value.dispersion)
 })
-const useChromaticSplit = computed(() => dispersion.value > 0)
+const useChromaticSplit = computed(() => dispersion.value > 0 && !(mode.value === 'firefox' && isFirefoxScrolling.value))
+const effectiveNeighbors = computed(() => props.neighbors ?? (props.variant === 'control' || props.variant === 'search'))
+const effectiveCanMelt = computed(() => props.canMelt ?? props.variant === 'control')
 const effectiveSaturate = computed(() => {
   const target = props.saturate ?? preset.value.saturate
   return props.reduced ? 1 + (target - 1) * 0.65 : target
@@ -83,7 +122,7 @@ const isOpaque = computed(() => Boolean(props.disabled) || reduceTransparency.va
 const enabled = computed(() => active.value && mode.value !== 'fallback' && !isOpaque.value)
 const refracting = computed(() => enabled.value && (mode.value === 'firefox-native'
   ? offsetGroups.value.length > 0
-  : !!mapUrl.value && (mode.value !== 'firefox' || sceneLayers.value.length > 0)))
+  : !!mapUrl.value && (mode.value !== 'firefox' || (firefoxSlotGranted.value && sceneLayers.value.length > 0))))
 const glassMode = computed<'refract' | 'frost' | 'solid'>(() => {
   if (isOpaque.value)
     return 'solid'
@@ -121,13 +160,69 @@ let targetLightY = REST_LIGHT_Y
 let targetRimAngle = BASE_RIM_ANGLE
 let targetHover = 0
 let targetPress = 0
+let targetGlow = 0
 let currentLightX = REST_LIGHT_X
 let currentLightY = REST_LIGHT_Y
 let currentRimAngle = BASE_RIM_ANGLE
 let currentHover = 0
 let currentPress = 0
+let currentGlow = 0
 const cleanups: (() => void)[] = []
+let stopFirefoxSlot: (() => void) | undefined
+let stopScrollActivity: (() => void) | undefined
 let stopScene: (() => void) | undefined
+
+function getElementRoot(element: HTMLElement): GlassRoot {
+  const root = element.getRootNode()
+  if (typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot)
+    return root
+  return element.ownerDocument
+}
+
+function stopFirefoxObservation() {
+  stopScene?.()
+  stopScene = undefined
+  stopScrollActivity?.()
+  stopScrollActivity = undefined
+  if (isFirefoxScrolling.value)
+    isFirefoxScrolling.value = false
+  setScrollingHint(sceneContainer.value, false)
+}
+
+function releaseFirefoxLiveSlot() {
+  stopFirefoxObservation()
+  stopFirefoxSlot?.()
+  stopFirefoxSlot = undefined
+  firefoxSlotGranted.value = false
+}
+
+function syncFirefoxLiveSlot() {
+  releaseFirefoxLiveSlot()
+  const element = surface.value
+  if (!enabled.value || mode.value !== 'firefox' || !element)
+    return
+  if (!shouldUseFirefoxLiveRefraction(element, { tier: props.tier, variant: props.variant }))
+    return
+  const root = getElementRoot(element)
+  const priority = getFirefoxSurfacePriority(props.variant, props.edges)
+  stopFirefoxSlot = acquireFirefoxLiveSlot(root, element, priority, (granted) => {
+    if (granted === firefoxSlotGranted.value && Boolean(stopScene) === granted)
+      return
+    firefoxSlotGranted.value = granted
+    if (!granted) {
+      stopFirefoxObservation()
+      return
+    }
+    if (!stopScene && enabled.value && mode.value === 'firefox' && surface.value === element) {
+      stopScene = observeFirefoxGlass(element, sceneRenderer.render)
+      stopScrollActivity = subscribeGlassScrollActivity(root, (scrolling) => {
+        isFirefoxScrolling.value = scrolling
+        setScrollingHint(sceneContainer.value, scrolling)
+      })
+      queueResize()
+    }
+  })
+}
 
 function detectDarkMode(element: HTMLElement | undefined): boolean {
   if (!element)
@@ -168,7 +263,7 @@ function updateMap() {
   if (enabled.value) {
     try {
       if (mode.value === 'firefox-native') {
-        offsetGroups.value = createFirefoxGlassFilter(width, height, radius, props.edges)
+        offsetGroups.value = createFirefoxGlassFilter(width, height, radius, props.edges, strength.value)
       }
       else {
         mapUrl.value = glassLensDataUrl(width, height, radius, {
@@ -182,7 +277,7 @@ function updateMap() {
     }
     catch {
       // Canvas or SVG restrictions must leave a usable frosted CSS surface.
-      mode.value = 'fallback'
+      baseMode.value = 'fallback'
     }
   }
 
@@ -214,12 +309,23 @@ function clearPointerVars() {
   el.style.removeProperty('--lens-rim-angle')
   el.style.removeProperty('--lens-hover')
   el.style.removeProperty('--lens-press')
+  el.style.removeProperty('--lens-glow')
+}
+
+function syncTargetGlow() {
+  targetGlow = targetPress > 0 ? 1 : targetHover > 0 ? HOVER_GLOW_LEVEL : 0
+}
+
+function pingNeighborMirror() {
+  if (effectiveNeighbors.value && surface.value)
+    requestGlassMirrorRefresh(getElementRoot(surface.value), false)
 }
 
 function detachWindowRelease() {
   if (!pointerPressed || typeof window === 'undefined')
     return
   pointerPressed = false
+  isPressed.value = false
   window.removeEventListener('pointerup', onPointerUp)
   window.removeEventListener('pointercancel', onPointerUp)
 }
@@ -238,12 +344,14 @@ function stepHighlight(now: number) {
   currentRimAngle += (targetRimAngle - currentRimAngle) * blend
   currentHover += (targetHover - currentHover) * blend
   currentPress += (targetPress - currentPress) * blend
+  currentGlow += (targetGlow - currentGlow) * (1 - Math.exp(-12 * dt))
 
   const settled = Math.abs(targetLightX - currentLightX) < 0.15
     && Math.abs(targetLightY - currentLightY) < 0.15
     && Math.abs(targetRimAngle - currentRimAngle) < 0.15
     && Math.abs(targetHover - currentHover) < 0.004
     && Math.abs(targetPress - currentPress) < 0.004
+    && Math.abs(targetGlow - currentGlow) < 0.004
 
   if (settled) {
     currentLightX = targetLightX
@@ -251,8 +359,9 @@ function stepHighlight(now: number) {
     currentRimAngle = targetRimAngle
     currentHover = targetHover
     currentPress = targetPress
+    currentGlow = targetGlow
     pointerLastTime = 0
-    if (targetHover === 0 && targetPress === 0 && targetRimAngle === BASE_RIM_ANGLE) {
+    if (targetHover === 0 && targetPress === 0 && targetGlow === 0 && targetRimAngle === BASE_RIM_ANGLE) {
       clearPointerVars()
       return
     }
@@ -263,6 +372,10 @@ function stepHighlight(now: number) {
   el.style.setProperty('--lens-rim-angle', `${(Math.round(currentRimAngle * 2) / 2).toFixed(1)}deg`)
   el.style.setProperty('--lens-hover', clamp(currentHover, 0, 1).toFixed(3))
   el.style.setProperty('--lens-press', clamp(currentPress, 0, 1).toFixed(3))
+  if (parentRef.value?.style.getPropertyValue('--lens-glow'))
+    el.style.removeProperty('--lens-glow')
+  else
+    el.style.setProperty('--lens-glow', clamp(currentGlow, 0, 1).toFixed(3))
 
   if (!settled)
     pointerFrame = requestAnimationFrame(stepHighlight)
@@ -301,7 +414,9 @@ function onPointerEnter(event: PointerEvent) {
   if (!canTrackPointer(event))
     return
   targetHover = 1
+  syncTargetGlow()
   aimHighlight(event)
+  pingNeighborMirror()
   scheduleHighlight()
 }
 
@@ -309,6 +424,7 @@ function onPointerMove(event: PointerEvent) {
   if (!canTrackPointer(event))
     return
   targetHover = 1
+  syncTargetGlow()
   aimHighlight(event)
   scheduleHighlight()
 }
@@ -319,7 +435,10 @@ function onPointerDown(event: PointerEvent) {
   if (!canTrackPointer(event))
     return
   targetPress = 1
+  isPressed.value = true
+  syncTargetGlow()
   aimHighlight(event)
+  pingNeighborMirror()
   if (!pointerPressed && typeof window !== 'undefined') {
     pointerPressed = true
     window.addEventListener('pointerup', onPointerUp, { passive: true })
@@ -330,34 +449,41 @@ function onPointerDown(event: PointerEvent) {
 
 function onPointerUp() {
   detachWindowRelease()
+  isPressed.value = false
   if (targetPress === 0 && currentPress === 0)
     return
   targetPress = 0
+  syncTargetGlow()
   if (targetHover === 0) {
     targetLightX = REST_LIGHT_X
     targetLightY = REST_LIGHT_Y
     targetRimAngle = BASE_RIM_ANGLE
   }
+  pingNeighborMirror()
   scheduleHighlight()
 }
 
 function onPointerLeave() {
   targetHover = 0
+  syncTargetGlow()
   if (!pointerPressed) {
     targetLightX = REST_LIGHT_X
     targetLightY = REST_LIGHT_Y
     targetRimAngle = BASE_RIM_ANGLE
   }
+  pingNeighborMirror()
   scheduleHighlight()
 }
 
 function resetHighlight(immediate = false) {
   detachWindowRelease()
+  isPressed.value = false
   targetLightX = REST_LIGHT_X
   targetLightY = REST_LIGHT_Y
   targetRimAngle = BASE_RIM_ANGLE
   targetHover = 0
   targetPress = 0
+  targetGlow = 0
   if (pointerFrame) {
     cancelAnimationFrame(pointerFrame)
     pointerFrame = 0
@@ -369,6 +495,7 @@ function resetHighlight(immediate = false) {
     currentRimAngle = BASE_RIM_ANGLE
     currentHover = 0
     currentPress = 0
+    currentGlow = 0
     clearPointerVars()
     return
   }
@@ -401,13 +528,56 @@ watch(
   { flush: 'post' },
 )
 
-watch([enabled, mode], ([value]) => {
-  queueResize()
-  stopScene?.()
-  stopScene = undefined
-  if (value && mode.value === 'firefox' && surface.value)
-    stopScene = observeFirefoxGlass(surface.value, sceneRenderer.render)
-}, { flush: 'post' })
+watch(
+  [enabled, mode, () => props.tier, () => props.variant, () => props.edges],
+  () => {
+    queueResize()
+    syncFirefoxLiveSlot()
+  },
+  { flush: 'post' },
+)
+
+watch(
+  strength,
+  () => {
+    if (mode.value === 'firefox-native')
+      queueResize()
+  },
+  { flush: 'post' },
+)
+
+watch(sceneContainer, (el, prev) => {
+  if (prev)
+    setScrollingHint(prev, false)
+  if (el && isFirefoxScrolling.value)
+    setScrollingHint(el, true)
+})
+
+watch(
+  [parentRef, active, isOpaque, effectiveNeighbors, () => props.neighborReach, effectiveCanMelt],
+  ([parent, isActive, opaque, neighborsOn, reach, canMeltOn], _, onCleanup) => {
+    const el = surface.value
+    if (!parent || !el || !isActive || opaque || !neighborsOn) {
+      if (el)
+        applyGlassMirrorVars(el, EMPTY_MIRROR)
+      return
+    }
+    const unregister = registerGlassNeighbor(parent, {
+      reach,
+      canMelt: canMeltOn,
+      onMirror: (state) => {
+        if (surface.value)
+          applyGlassMirrorVars(surface.value, state)
+      },
+    })
+    onCleanup(() => {
+      unregister()
+      if (surface.value)
+        applyGlassMirrorVars(surface.value, EMPTY_MIRROR)
+    })
+  },
+  { flush: 'post' },
+)
 
 watch(
   [active, isOpaque, isDark, effectiveBendMode, effectiveBevel, () => props.edges, () => props.variant],
@@ -423,7 +593,7 @@ onMounted(() => {
   const liveFirefox = supportsFirefoxGlass()
   if (nativeFirefox || liveFirefox) {
     cleanups.push(watch(() => settings.value.firefoxPreferScrollSync, (preferSync) => {
-      mode.value = nativeFirefox && (preferSync || !liveFirefox) ? 'firefox-native' : 'firefox'
+      baseMode.value = nativeFirefox && (preferSync || !liveFirefox) ? 'firefox-native' : 'firefox'
     }, { immediate: true }))
   }
   else if (
@@ -431,7 +601,7 @@ onMounted(() => {
     && !/(?:EdgiOS|CriOS)\//.test(navigator.userAgent)
     && CSS.supports('backdrop-filter', 'url("#lens")')
   ) {
-    mode.value = 'svg'
+    baseMode.value = 'svg'
   }
 
   for (const [query, state] of [
@@ -476,8 +646,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  stopScene?.()
+  releaseFirefoxLiveSlot()
   detachWindowRelease()
+  if (surface.value)
+    applyGlassMirrorVars(surface.value, EMPTY_MIRROR)
   resizeObserver?.disconnect()
   themeObserver?.disconnect()
   if (resizeFrame)
@@ -505,6 +677,8 @@ onBeforeUnmount(() => {
     :data-refraction="refracting ? mode : 'fallback'"
     :data-glass-variant="variant"
     :data-glass-mode="glassMode"
+    :data-glass-tier="tier"
+    :data-glass-firefox-scrolling="isFirefoxScrolling ? 'true' : undefined"
     :style="{ '--lens-filter': lensFilterStyle }"
     aria-hidden="true"
   >
@@ -602,7 +776,7 @@ onBeforeUnmount(() => {
               v-if="!useChromaticSplit"
               in="scene"
               in2="lens"
-              :scale="strength"
+              :scale="displayStrength"
               xChannelSelector="R"
               yChannelSelector="G"
               result="refracted"
@@ -611,7 +785,7 @@ onBeforeUnmount(() => {
               <feDisplacementMap
                 in="scene"
                 in2="lens"
-                :scale="strength * (1 + dispersion)"
+                :scale="displayStrength * (1 + dispersion)"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="red"
@@ -625,7 +799,7 @@ onBeforeUnmount(() => {
               <feDisplacementMap
                 in="scene"
                 in2="lens"
-                :scale="strength"
+                :scale="displayStrength"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="green"
@@ -639,7 +813,7 @@ onBeforeUnmount(() => {
               <feDisplacementMap
                 in="scene"
                 in2="lens"
-                :scale="strength * (1 - dispersion)"
+                :scale="displayStrength * (1 - dispersion)"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="blue"
@@ -691,7 +865,7 @@ onBeforeUnmount(() => {
               v-if="!useChromaticSplit"
               in="SourceGraphic"
               in2="lens"
-              :scale="strength"
+              :scale="displayStrength"
               xChannelSelector="R"
               yChannelSelector="G"
               result="refracted"
@@ -700,7 +874,7 @@ onBeforeUnmount(() => {
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="lens"
-                :scale="strength * (1 + dispersion)"
+                :scale="displayStrength * (1 + dispersion)"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="red"
@@ -714,7 +888,7 @@ onBeforeUnmount(() => {
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="lens"
-                :scale="strength"
+                :scale="displayStrength"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="green"
@@ -728,7 +902,7 @@ onBeforeUnmount(() => {
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="lens"
-                :scale="strength * (1 - dispersion)"
+                :scale="displayStrength * (1 - dispersion)"
                 xChannelSelector="R"
                 yChannelSelector="G"
                 result="blue"
@@ -767,7 +941,7 @@ onBeforeUnmount(() => {
       </defs>
     </svg>
     <span v-if="refracting && mode === 'firefox'" class="lens-scene-clip">
-      <span class="lens-scene">
+      <span ref="sceneContainer" class="lens-scene">
         <span
           v-for="layer in sceneLayers"
           :key="layer.id"
@@ -782,7 +956,10 @@ onBeforeUnmount(() => {
       class="lens-shading"
       :style="{ backgroundImage: `url(&quot;${shadingUrl}&quot;)` }"
     />
+    <span v-if="effectiveNeighbors && !isOpaque" class="lens-mirror-bleed" />
+    <span v-if="!isOpaque && (interactive || props.active)" class="lens-glow" />
     <span class="lens-rim" />
+    <span v-if="effectiveNeighbors && !isOpaque" class="lens-mirror" />
     <span v-if="!isOpaque && (interactive || props.active)" class="lens-glint" />
     <span
       v-if="interactive && !isOpaque"
@@ -852,6 +1029,9 @@ onBeforeUnmount(() => {
 
   .lens-backdrop,
   .lens-shading,
+  .lens-mirror-bleed,
+  .lens-mirror,
+  .lens-glow,
   .lens-rim,
   .lens-glint,
   .lens-press-light,
@@ -866,6 +1046,7 @@ onBeforeUnmount(() => {
 
   .lens-scene-clip {
     overflow: hidden;
+    contain: layout paint style;
   }
 
   .lens-scene {

@@ -1,6 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { collectGlassSources, glassScenePlacement, observeFirefoxGlass } from '../utils/firefoxGlass'
+import {
+  acquireFirefoxLiveSlot,
+  collectGlassSources,
+  getFirefoxSurfacePriority,
+  glassScenePlacement,
+  MAX_FIREFOX_LIVE_SURFACES,
+  observeFirefoxGlass,
+  shouldUseFirefoxLiveRefraction,
+} from '../utils/firefoxGlass'
+import {
+  createDeferredMutationHandler,
+  type GlassFrameContext,
+  observeGlassScroll,
+  subscribeGlassScrollActivity,
+} from '../utils/glassMotion'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -222,5 +236,272 @@ describe('firefox live glass scenes', () => {
     nativeScroller.dispatchEvent(new Event('scrollend'))
     tick()
     expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('excludes melt-bridge overlays from collected glass sources without dropping sibling content', () => {
+    const root = document.createElement('div').attachShadow({ mode: 'open' })
+    root.innerHTML = `
+      <div class="bew-glass-melt-bridge" id="portal"></div>
+      <main data-glass-scene>
+        <div class="bew-glass-melt-bridge" id="nested-bridge"></div>
+        <article id="feed"><p>Video content</p></article>
+      </main>
+    `
+    expect(collectGlassSources(root).map(element => element.id)).toEqual(['feed'])
+  })
+
+  it('batches every 2-phase read before any write within one animation frame', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = host.attachShadow({ mode: 'open' })
+    const scroller = document.createElement('div')
+    root.append(scroller)
+    const order: string[] = []
+    const reasons: GlassFrameContext['reason'][] = []
+
+    const stopFirst = observeGlassScroll(root, {
+      read(context) {
+        order.push('read-1')
+        reasons.push(context.reason)
+        return 'payload-1'
+      },
+      write(value) {
+        order.push(`write-1:${value}`)
+      },
+    })
+    const stopSecond = observeGlassScroll(root, {
+      read() {
+        order.push('read-2')
+        return 'payload-2'
+      },
+      write(value) {
+        order.push(`write-2:${value}`)
+      },
+    })
+
+    try {
+      scroller.dispatchEvent(new Event('scroll'))
+      frames.splice(0).forEach(callback => callback(0))
+      expect(order).toEqual(['read-1', 'read-2', 'write-1:payload-1', 'write-2:payload-2'])
+      expect(reasons).toEqual(['scroll'])
+
+      scroller.dispatchEvent(new Event('scrollend'))
+      frames.splice(0).forEach(callback => callback(16))
+      expect(reasons).toEqual(['scroll', 'scrollend'])
+    }
+    finally {
+      stopFirst()
+      stopSecond()
+    }
+  })
+
+  it('tracks shared scroll activity across scrollend and idle timer fallback', () => {
+    vi.useFakeTimers()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = host.attachShadow({ mode: 'open' })
+    const scroller = document.createElement('div')
+    root.append(scroller)
+    const states: boolean[] = []
+    const stop = subscribeGlassScrollActivity(root, scrolling => states.push(scrolling), 140)
+
+    try {
+      scroller.dispatchEvent(new Event('scroll'))
+      scroller.dispatchEvent(new Event('scroll'))
+      expect(states).toEqual([true])
+
+      vi.advanceTimersByTime(100)
+      scroller.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(100)
+      expect(states).toEqual([true])
+
+      vi.advanceTimersByTime(40)
+      expect(states).toEqual([true, false])
+
+      scroller.dispatchEvent(new Event('scroll'))
+      scroller.dispatchEvent(new Event('scrollend'))
+      scroller.dispatchEvent(new Event('scrollend'))
+      expect(states).toEqual([true, false, true, false])
+    }
+    finally {
+      stop()
+    }
+
+    scroller.dispatchEvent(new Event('scroll'))
+    expect(states).toEqual([true, false, true, false])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('ignores glass overlay mutations, throttles bursts while scrolling, and flushes once on scrollend', () => {
+    vi.useFakeTimers()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = host.attachShadow({ mode: 'open' })
+    root.innerHTML = `
+      <div id="scroller"><main id="feed"></main></div>
+      <div class="bew-liquid-glass"><span id="inner-glass"></span></div>
+      <div class="bew-glass-melt-bridge"><span id="inner-bridge"></span></div>
+    `
+    const scroller = root.querySelector<HTMLElement>('#scroller')!
+    const feed = root.querySelector<HTMLElement>('#feed')!
+    const innerGlass = root.querySelector<HTMLElement>('#inner-glass')!
+    const innerBridge = root.querySelector<HTMLElement>('#inner-bridge')!
+    const portalBridge = document.createElement('div')
+    portalBridge.className = 'bew-glass-melt-bridge'
+
+    const recordFor = (target: Node, addedNodes: Node[] = []): MutationRecord => ({
+      type: 'childList',
+      target,
+      addedNodes: addedNodes as unknown as NodeList,
+      removedNodes: [] as unknown as NodeList,
+      previousSibling: null,
+      nextSibling: null,
+      attributeName: null,
+      attributeNamespace: null,
+      oldValue: null,
+    })
+
+    const onMutate = vi.fn()
+    const handler = createDeferredMutationHandler(root, onMutate, 180)
+
+    try {
+      handler.handle([recordFor(innerGlass), recordFor(innerBridge), recordFor(root, [portalBridge])])
+      expect(onMutate).not.toHaveBeenCalled()
+
+      scroller.dispatchEvent(new Event('scroll'))
+      handler.handle([recordFor(feed)])
+      vi.advanceTimersByTime(60)
+      scroller.dispatchEvent(new Event('scroll'))
+      handler.handle([recordFor(feed)])
+      vi.advanceTimersByTime(60)
+      scroller.dispatchEvent(new Event('scroll'))
+      expect(onMutate).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(60)
+      expect(onMutate).toHaveBeenCalledTimes(1)
+
+      handler.handle([recordFor(feed)])
+      expect(onMutate).toHaveBeenCalledTimes(1)
+      scroller.dispatchEvent(new Event('scrollend'))
+      expect(onMutate).toHaveBeenCalledTimes(2)
+
+      vi.advanceTimersByTime(300)
+      expect(onMutate).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      handler.disconnect()
+    }
+
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('enforces the Firefox live slot budget by priority and frees slots when elements leave the viewport', () => {
+    let observerCallback: IntersectionObserverCallback | undefined
+    const disconnected = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) {
+        observerCallback = callback
+      }
+
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        disconnected()
+      }
+    })
+
+    const root = document.createElement('div').attachShadow({ mode: 'open' })
+    document.body.append(root.host)
+    const emit = (entries: Array<{ target: Element, isIntersecting: boolean }>) => {
+      observerCallback?.(
+        entries.map(item => ({
+          target: item.target,
+          isIntersecting: item.isIntersecting,
+          intersectionRatio: item.isIntersecting ? 1 : 0,
+        })) as IntersectionObserverEntry[],
+        {} as IntersectionObserver,
+      )
+    }
+
+    const granted = new Map<number, boolean>()
+    const events: string[] = []
+    const elements: HTMLDivElement[] = []
+    const releases: Array<() => void> = []
+    const priorities = [
+      getFirefoxSurfacePriority('control'),
+      getFirefoxSurfacePriority('search'),
+      getFirefoxSurfacePriority('popover'),
+      getFirefoxSurfacePriority('modal'),
+      getFirefoxSurfacePriority('chrome'),
+      getFirefoxSurfacePriority('chrome', 'bottom'),
+      getFirefoxSurfacePriority('control'),
+      getFirefoxSurfacePriority('search'),
+      getFirefoxSurfacePriority('popover'),
+      getFirefoxSurfacePriority('lens'),
+    ]
+
+    for (let i = 0; i < priorities.length; i++) {
+      const el = document.createElement('div')
+      root.append(el)
+      elements.push(el)
+      granted.set(i, false)
+      releases.push(acquireFirefoxLiveSlot(root, el, priorities[i], (next) => {
+        granted.set(i, next)
+        events.push(`${i}:${next}`)
+      }))
+    }
+
+    try {
+      emit(elements.map(target => ({ target, isIntersecting: true })))
+      const activeIndices = [...granted.entries()].filter(([, value]) => value).map(([index]) => index)
+      expect(activeIndices).toHaveLength(MAX_FIREFOX_LIVE_SURFACES)
+      // Lowest priority lens (index 9, 60) and second control (index 6, 70 FIFO tie-break) wait for a slot.
+      expect(granted.get(9)).toBe(false)
+      expect(granted.get(6)).toBe(false)
+      expect(granted.get(0)).toBe(true)
+      expect(granted.get(5)).toBe(true)
+
+      events.length = 0
+      emit([{ target: elements[5], isIntersecting: false }])
+      expect(granted.get(5)).toBe(false)
+      expect(granted.get(6)).toBe(true)
+      expect(events).toEqual(['5:false', '6:true'])
+    }
+    finally {
+      releases.forEach(release => release())
+    }
+
+    expect(disconnected).toHaveBeenCalledTimes(1)
+  })
+
+  it('gates Firefox live refraction for micro tiers, lenses, and nested controls while keeping outer macro panels', () => {
+    document.body.innerHTML = `
+      <header id="topbar"><div class="bew-liquid-glass" id="topbar-glass"></div></header>
+      <div class="bew-glass-surface bew-refracting-popup">
+        <div class="bew-liquid-glass" id="popup-glass"></div>
+        <button><div class="bew-liquid-glass" id="nested-btn-glass"></div></button>
+      </div>
+      <div class="settings-content">
+        <div class="bew-liquid-glass" id="settings-glass"></div>
+        <div class="bew-glass-surface"><div class="bew-liquid-glass" id="nested-surface-glass"></div></div>
+      </div>
+    `
+    const topbarGlass = document.querySelector<HTMLElement>('#topbar-glass')!
+    const popupGlass = document.querySelector<HTMLElement>('#popup-glass')!
+    const nestedBtnGlass = document.querySelector<HTMLElement>('#nested-btn-glass')!
+    const settingsGlass = document.querySelector<HTMLElement>('#settings-glass')!
+    const nestedSurfaceGlass = document.querySelector<HTMLElement>('#nested-surface-glass')!
+
+    expect(shouldUseFirefoxLiveRefraction(topbarGlass, { variant: 'chrome' })).toBe(true)
+    expect(shouldUseFirefoxLiveRefraction(popupGlass, { variant: 'popover' })).toBe(true)
+    expect(shouldUseFirefoxLiveRefraction(settingsGlass, { variant: 'modal' })).toBe(true)
+    expect(shouldUseFirefoxLiveRefraction(topbarGlass, { tier: 'micro', variant: 'chrome' })).toBe(false)
+    expect(shouldUseFirefoxLiveRefraction(topbarGlass, { variant: 'lens' })).toBe(false)
+    expect(shouldUseFirefoxLiveRefraction(nestedBtnGlass, { variant: 'control' })).toBe(false)
+    expect(shouldUseFirefoxLiveRefraction(nestedSurfaceGlass, { variant: 'popover' })).toBe(false)
+    expect(shouldUseFirefoxLiveRefraction(nestedBtnGlass, { tier: 'surface', variant: 'control' })).toBe(true)
   })
 })

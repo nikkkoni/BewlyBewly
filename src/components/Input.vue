@@ -67,6 +67,8 @@ defineExpose({ focus })
     <LiquidGlass
       class="bew-input__glass"
       variant="search"
+      tier="micro"
+      :can-melt="false"
       interactive
       :frost="0.45"
       :bevel="16"

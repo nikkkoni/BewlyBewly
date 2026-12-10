@@ -191,6 +191,9 @@ onBeforeUnmount(() => {
           <LiquidGlass
             class="bew-switch__thumb-glass"
             variant="lens"
+            tier="micro"
+            :neighbors="false"
+            :can-melt="false"
             :strength="56"
             :bevel="12"
             :frost="0"

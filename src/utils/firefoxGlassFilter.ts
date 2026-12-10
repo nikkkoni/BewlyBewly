@@ -6,6 +6,11 @@ import {
   validateGlassDimensions,
 } from './liquidGlassOptics'
 
+export const MIN_FIREFOX_OFFSET_PX = 0.75
+
+const DEFAULT_FIREFOX_STRENGTH = 44
+const DEFAULT_FIREFOX_BOTTOM_STRENGTH = 34
+
 interface FilterRect {
   x: number
   y: number
@@ -25,15 +30,22 @@ export interface GlassOffsetGroup extends FilterRect {
 /**
  * Approximate glassLens.ts's rounded bevel with Firefox's accelerated feOffset.
  * feImage/feDisplacementMap force a software fallback that backdrop-filter skips.
- * Keeping the graph native (<= 44 patches) lets APZ scroll without JS sampling.
+ * Normalized patch offsets (<= 0.5) are pruned when scaled displacement falls below
+ * `MIN_FIREFOX_OFFSET_PX`, keeping the graph lean and native (<= 44 patches).
  */
 export function createFirefoxGlassFilter(
   width: number,
   height: number,
   cornerRadius: number,
   edges: GlassEdges = 'all',
+  strength: number = edges === 'bottom' ? DEFAULT_FIREFOX_BOTTOM_STRENGTH : DEFAULT_FIREFOX_STRENGTH,
 ): GlassOffsetGroup[] {
   validateGlassDimensions(width, height, cornerRadius)
+  if (!Number.isFinite(strength))
+    throw new RangeError('A glass lens needs finite displacement strength')
+  const scale = Math.abs(strength)
+  if (scale === 0)
+    return []
 
   const halfW = width / 2
   const halfH = height / 2
@@ -67,7 +79,9 @@ export function createFirefoxGlassFilter(
         for (let column = 0; column < columns; column++) {
           const patch = { x: x + column * w / columns, y: y + row * h / rows, width: w / columns, height: h / rows }
           const shift = offset(patch.x + patch.width / 2, patch.y + patch.height / 2)
-          if (Math.abs(shift.dx) + Math.abs(shift.dy) > 0.002)
+          // Quantize to 1e-9 px before thresholding so opposite symmetric patches match across float ULPs.
+          const effectiveOffset = Math.round(Math.hypot(shift.dx, shift.dy) * scale * 1e9) / 1e9
+          if (effectiveOffset >= MIN_FIREFOX_OFFSET_PX)
             patches.push({ ...patch, ...shift })
         }
       }

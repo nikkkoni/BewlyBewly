@@ -38,6 +38,13 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits(['click'])
 
 const TINTED_TYPES = new Set<ButtonType>(['primary', 'info', 'success', 'warning', 'error'])
+const TINTED_COLOR_VARS: Partial<Record<ButtonType, string>> = {
+  primary: 'var(--bew-theme-color)',
+  info: 'var(--bew-info-color)',
+  success: 'var(--bew-success-color)',
+  warning: 'var(--bew-warning-color)',
+  error: 'var(--bew-error-color)',
+}
 
 const buttonRef = ref<HTMLButtonElement | null>(null)
 const resolvedType = computed<ButtonType>(() => props.type ?? 'default')
@@ -46,6 +53,7 @@ const hasFillColor = computed(() => {
   const value = props.color?.trim().toLowerCase()
   return Boolean(value && value !== 'transparent' && value !== 'none')
 })
+const neighborColor = computed(() => hasFillColor.value ? props.color?.trim() : TINTED_COLOR_VARS[resolvedType.value])
 const isTinted = computed(() => TINTED_TYPES.has(resolvedType.value) || hasFillColor.value)
 const isSculpted = computed(() => !isGhost.value || hasFillColor.value)
 const shouldRefract = computed(() => isSculpted.value && props.refract)
@@ -114,6 +122,7 @@ function handleClick(evt: MouseEvent) {
       },
     ]"
     :style="[buttonStyle, glassMotion.style.value]"
+    :data-glass-neighbor-color="neighborColor"
     :disabled="isDisabled"
     @click="handleClick"
   >
@@ -122,6 +131,7 @@ function handleClick(evt: MouseEvent) {
       v-if="shouldRefract"
       class="b-button__glass"
       variant="control"
+      tier="micro"
       interactive
       :active="isLensActive"
       :disabled="settings.disableFrostedGlass"

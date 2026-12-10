@@ -5,6 +5,12 @@
 import type { CSSProperties, MaybeRefOrGetter, Ref } from 'vue'
 import { computed, getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue'
 
+import type { GlassSympathyOffset } from '~/utils/glassNeighbors'
+import {
+  bindGlassMotionSympathy,
+  hasNearbyMeltPeer,
+  updateGlassDragCohesion,
+} from '~/utils/glassNeighbors'
 import { clamp } from '~/utils/liquidGlassOptics'
 
 export interface GlassSpringConfig {
@@ -31,6 +37,9 @@ export const BASE_RIM_ANGLE = 135
 export const MAX_RIM_LEAN_DEG = 42
 
 const MAX_DT = 1 / 30
+const GLOW_SPRING: GlassSpringConfig = { omega: 12, zeta: 0.9 }
+const HOVER_GLOW_LEVEL = 0.42
+const COHESION_MAX_PULL_PX = 14
 const PRESS_LIGHT_RISE_MS = 220
 const PRESS_LIGHT_FADE_MS = 380
 const REST_LIGHT_X = 22
@@ -198,6 +207,7 @@ export interface UseGlassMotionOptions {
   maxGrowPx?: number
   hoverWobble?: number
   pull?: boolean
+  cohesion?: boolean
   pullResistance?: number
   maxPullPx?: number
   stretchMax?: number
@@ -224,6 +234,7 @@ export function useGlassMotion(
   const maxGrowPx = options.maxGrowPx ?? 6
   const hoverWobble = options.hoverWobble ?? 0.032
   const pullEnabled = options.pull ?? true
+  const cohesionEnabled = options.cohesion ?? pullEnabled
   const pullResistance = options.pullResistance ?? 0.55
   const maxPullPx = options.maxPullPx ?? 8
   const explicitStretchMax = options.stretchMax
@@ -235,18 +246,33 @@ export function useGlassMotion(
   let hoverYState: GlassSpringState = { value: 0, velocity: 0 }
   let pullXState: GlassSpringState = { value: 0, velocity: 0 }
   let pullYState: GlassSpringState = { value: 0, velocity: 0 }
+  let sympathyXState: GlassSpringState = { value: 0, velocity: 0 }
+  let sympathyYState: GlassSpringState = { value: 0, velocity: 0 }
   let lightXState: GlassSpringState = { value: REST_LIGHT_X, velocity: 0 }
   let lightYState: GlassSpringState = { value: REST_LIGHT_Y, velocity: 0 }
   let rimAngleState: GlassSpringState = { value: BASE_RIM_ANGLE, velocity: 0 }
+  let glowState: GlassSpringState = { value: 0, velocity: 0 }
+  let sympathySxState: GlassSpringState = { value: 1, velocity: 0 }
+  let sympathySyState: GlassSpringState = { value: 1, velocity: 0 }
 
   let pressTarget = 0
   let hoverTarget = 0
   let pullTargetX = 0
   let pullTargetY = 0
+  let sympathyTx = 0
+  let sympathyTy = 0
+  let sympathySxTarget = 1
+  let sympathySyTarget = 1
   let lightTargetX = REST_LIGHT_X
   let lightTargetY = REST_LIGHT_Y
   let rimAngleTarget = BASE_RIM_ANGLE
+  let glowTarget = 0
 
+  let activeMaxPullPx = maxPullPx
+  let cohesionActive = false
+  let dragDeltaX = 0
+  let dragDeltaY = 0
+  let recoilHandledInUpdate = false
   let pressOriginX = 0
   let pressOriginY = 0
   let lastMoveX = 0
@@ -266,6 +292,7 @@ export function useGlassMotion(
   const rimAngle = ref(BASE_RIM_ANGLE)
   const hoverLevel = ref(0)
   const pressLevel = ref(0)
+  const glowLevel = ref(0)
   const isActive = ref(false)
   const hovered = ref(false)
   const pressed = ref(false)
@@ -281,6 +308,7 @@ export function useGlassMotion(
       '--lens-rim-angle': `${rimAngle.value.toFixed(1)}deg`,
       '--lens-hover': hoverLevel.value.toFixed(3),
       '--lens-press': pressLevel.value.toFixed(3),
+      '--lens-glow': glowLevel.value.toFixed(3),
     } as CSSProperties
   })
 
@@ -301,24 +329,65 @@ export function useGlassMotion(
     window.removeEventListener('pointercancel', onWindowPointerUp)
   }
 
+  function syncGlowTarget() {
+    glowTarget = pressed.value ? 1 : hovered.value ? HOVER_GLOW_LEVEL : 0
+  }
+
+  function releaseCohesionSilently(targetEl: HTMLElement | null | undefined) {
+    if (!cohesionActive || !targetEl) {
+      cohesionActive = false
+      return
+    }
+    cohesionActive = false
+    recoilHandledInUpdate = true
+    updateGlassDragCohesion(targetEl, false)
+  }
+
+  function syncCohesion(active: boolean, pointerState?: { dx: number, dy: number }) {
+    if (!cohesionEnabled)
+      return
+    const el = elRef.value
+    if (!el || (!active && !cohesionActive))
+      return
+    cohesionActive = active
+    recoilHandledInUpdate = false
+    const result = updateGlassDragCohesion(el, active, pointerState)
+    if (result.snappedApart && !recoilHandledInUpdate)
+      triggerRecoil(result.recoilX, result.recoilY)
+  }
+
   function reset() {
     stop()
     detachWindowDrag()
+    releaseCohesionSilently(elRef.value)
     pressState = { value: 0, velocity: 0 }
     hoverXState = { value: 0, velocity: 0 }
     hoverYState = { value: 0, velocity: 0 }
     pullXState = { value: 0, velocity: 0 }
     pullYState = { value: 0, velocity: 0 }
+    sympathyXState = { value: 0, velocity: 0 }
+    sympathyYState = { value: 0, velocity: 0 }
     lightXState = { value: REST_LIGHT_X, velocity: 0 }
     lightYState = { value: REST_LIGHT_Y, velocity: 0 }
     rimAngleState = { value: BASE_RIM_ANGLE, velocity: 0 }
+    glowState = { value: 0, velocity: 0 }
+    sympathySxState = { value: 1, velocity: 0 }
+    sympathySyState = { value: 1, velocity: 0 }
     pressTarget = 0
     hoverTarget = 0
     pullTargetX = 0
     pullTargetY = 0
+    sympathyTx = 0
+    sympathyTy = 0
+    sympathySxTarget = 1
+    sympathySyTarget = 1
     lightTargetX = REST_LIGHT_X
     lightTargetY = REST_LIGHT_Y
     rimAngleTarget = BASE_RIM_ANGLE
+    glowTarget = 0
+    activeMaxPullPx = maxPullPx
+    dragDeltaX = 0
+    dragDeltaY = 0
     hasLastMove = false
     translateX.value = 0
     translateY.value = 0
@@ -329,6 +398,7 @@ export function useGlassMotion(
     rimAngle.value = BASE_RIM_ANGLE
     hoverLevel.value = 0
     pressLevel.value = 0
+    glowLevel.value = 0
     hovered.value = false
     pressed.value = false
     pulling.value = false
@@ -370,22 +440,24 @@ export function useGlassMotion(
     const baseScaleY = clamp(1 + hoverDeltaY * pressMix + pressDelta, 0.88, capY)
 
     const effectiveStretch = explicitStretchMax ?? (minSide <= 52 ? Math.max(defaultStretchMax, 0.18) : defaultStretchMax)
-    const normX = maxPullPx > 0 ? clamp(Math.abs(pullXState.value) / maxPullPx, 0, 1.35) : 0
-    const normY = maxPullPx > 0 ? clamp(Math.abs(pullYState.value) / maxPullPx, 0, 1.35) : 0
+    const pullSpan = Math.max(activeMaxPullPx, maxPullPx)
+    const normX = pullSpan > 0 ? clamp(Math.abs(pullXState.value) / pullSpan, 0, 1.35) : 0
+    const normY = pullSpan > 0 ? clamp(Math.abs(pullYState.value) / pullSpan, 0, 1.35) : 0
     const kx = normX * effectiveStretch
     const ky = normY * effectiveStretch
     const stretchX = (1 + kx) / Math.sqrt(1 + ky)
     const stretchY = (1 + ky) / Math.sqrt(1 + kx)
 
-    translateX.value = pullXState.value
-    translateY.value = pullYState.value
-    scaleX.value = clamp(baseScaleX * stretchX, 0.84, capX + effectiveStretch)
-    scaleY.value = clamp(baseScaleY * stretchY, 0.84, capY + effectiveStretch)
+    translateX.value = pullXState.value + sympathyXState.value
+    translateY.value = pullYState.value + sympathyYState.value
+    scaleX.value = clamp(baseScaleX * stretchX * sympathySxState.value, 0.84, capX + effectiveStretch)
+    scaleY.value = clamp(baseScaleY * stretchY * sympathySyState.value, 0.84, capY + effectiveStretch)
     lightX.value = lightXState.value
     lightY.value = lightYState.value
     rimAngle.value = rimAngleState.value
     hoverLevel.value = clamp((hoverXState.value + hoverYState.value) * 0.5, 0, 1)
     pressLevel.value = clamp(pressState.value, 0, 1)
+    glowLevel.value = clamp(glowState.value, 0, 1)
 
     const displaced = Math.abs(translateX.value) > 0.02
       || Math.abs(translateY.value) > 0.02
@@ -394,6 +466,7 @@ export function useGlassMotion(
       || Math.abs(rimAngle.value - BASE_RIM_ANGLE) > 0.08
       || hoverLevel.value > 0.002
       || pressLevel.value > 0.002
+      || glowLevel.value > 0.002
     isActive.value = displaced || hovered.value || pressed.value || pulling.value
   }
 
@@ -401,33 +474,51 @@ export function useGlassMotion(
     frame = 0
     const dt = lastTime ? (now - lastTime) / 1000 : 1 / 60
     lastTime = now
+    const hasSympathy = sympathyTx !== 0 || sympathyTy !== 0 || sympathySxTarget !== 1 || sympathySyTarget !== 1
     const pullSpring = pressed.value ? GLASS_SPRINGS.drag : GLASS_SPRINGS.pullRelease
+    const sympathySpring = hasSympathy ? GLASS_SPRINGS.drag : GLASS_SPRINGS.pullRelease
+    const targetSympathyX = pressed.value ? 0 : sympathyTx
+    const targetSympathyY = pressed.value ? 0 : sympathyTy
     const p = stepSpring(pressState, pressTarget, GLASS_SPRINGS.press, dt)
     const hx = stepSpring(hoverXState, hoverTarget, GLASS_SPRINGS.hoverX, dt)
     const hy = stepSpring(hoverYState, hoverTarget, GLASS_SPRINGS.hoverY, dt)
     const px = stepSpring(pullXState, pullTargetX, pullSpring, dt)
     const py = stepSpring(pullYState, pullTargetY, pullSpring, dt)
+    const symX = stepSpring(sympathyXState, targetSympathyX, sympathySpring, dt)
+    const symY = stepSpring(sympathyYState, targetSympathyY, sympathySpring, dt)
     const lx = stepSpring(lightXState, lightTargetX, GLASS_SPRINGS.light, dt)
     const ly = stepSpring(lightYState, lightTargetY, GLASS_SPRINGS.light, dt)
     const ra = stepSpring(rimAngleState, rimAngleTarget, GLASS_SPRINGS.light, dt)
+    const gl = stepSpring(glowState, glowTarget, GLOW_SPRING, dt)
+    const sxS = stepSpring(sympathySxState, sympathySxTarget, sympathySpring, dt)
+    const syS = stepSpring(sympathySyState, sympathySyTarget, sympathySpring, dt)
 
     pressState = { value: p.value, velocity: p.velocity }
     hoverXState = { value: hx.value, velocity: hx.velocity }
     hoverYState = { value: hy.value, velocity: hy.velocity }
     pullXState = { value: px.value, velocity: px.velocity }
     pullYState = { value: py.value, velocity: py.velocity }
+    sympathyXState = { value: symX.value, velocity: symX.velocity }
+    sympathyYState = { value: symY.value, velocity: symY.velocity }
     lightXState = { value: lx.value, velocity: lx.velocity }
     lightYState = { value: ly.value, velocity: ly.velocity }
     rimAngleState = { value: ra.value, velocity: ra.velocity }
+    glowState = { value: gl.value, velocity: gl.velocity }
+    sympathySxState = { value: sxS.value, velocity: sxS.velocity }
+    sympathySyState = { value: syS.value, velocity: syS.velocity }
 
     applyState()
-    const allSettled = p.settled && hx.settled && hy.settled && px.settled && py.settled && lx.settled && ly.settled && ra.settled
+    if (cohesionActive && pressed.value && pulling.value)
+      syncCohesion(true, { dx: dragDeltaX, dy: dragDeltaY })
+
+    const allSettled = p.settled && hx.settled && hy.settled && px.settled && py.settled
+      && symX.settled && symY.settled && lx.settled && ly.settled && ra.settled && gl.settled && sxS.settled && syS.settled
     if (!allSettled) {
       frame = requestAnimationFrame(tick)
     }
     else {
       lastTime = 0
-      if (pressTarget === 0 && hoverTarget === 0 && pullTargetX === 0 && pullTargetY === 0)
+      if (pressTarget === 0 && hoverTarget === 0 && pullTargetX === 0 && pullTargetY === 0 && glowTarget === 0 && !hasSympathy)
         isActive.value = false
     }
   }
@@ -443,11 +534,57 @@ export function useGlassMotion(
     }
   }
 
+  function setSympathyOffset(offset: GlassSympathyOffset) {
+    if (toValue(options.disabled) || prefersReducedMotion()) {
+      sympathyTx = 0
+      sympathyTy = 0
+      sympathySxTarget = 1
+      sympathySyTarget = 1
+      return
+    }
+    const nextTx = clamp(offset.tx, -12, 12)
+    const nextTy = clamp(offset.ty, -12, 12)
+    const nextSx = clamp(offset.sx, 0.88, 1.12)
+    const nextSy = clamp(offset.sy, 0.88, 1.12)
+    if (
+      Math.abs(nextTx - sympathyTx) < 1e-3
+      && Math.abs(nextTy - sympathyTy) < 1e-3
+      && Math.abs(nextSx - sympathySxTarget) < 1e-4
+      && Math.abs(nextSy - sympathySyTarget) < 1e-4
+    ) {
+      return
+    }
+    sympathyTx = nextTx
+    sympathyTy = nextTy
+    sympathySxTarget = nextSx
+    sympathySyTarget = nextSy
+    kick()
+  }
+
+  function triggerRecoil(vx: number, vy: number) {
+    if (toValue(options.disabled) || prefersReducedMotion())
+      return
+    const clampedVx = clamp(vx, -320, 320)
+    const clampedVy = clamp(vy, -320, 320)
+    pullXState.velocity += clampedVx
+    pullYState.velocity += clampedVy
+    const speed = Math.hypot(clampedVx, clampedVy)
+    if (speed > 1) {
+      const axisSign = Math.abs(clampedVx) >= Math.abs(clampedVy) ? 1 : -1
+      const wobbleMag = clamp(speed / 120, 0.35, 1.8)
+      const ratio = Math.max(hoverWobble, 0.028) / hoverSpan
+      hoverXState.velocity += ratio * GLASS_SPRINGS.hoverX.omega * 1.65 * wobbleMag * axisSign
+      hoverYState.velocity -= ratio * GLASS_SPRINGS.hoverY.omega * 1.45 * wobbleMag * axisSign
+    }
+    kick()
+  }
+
   function onPointerEnter(event: PointerEvent) {
     if (event.pointerType === 'touch' || isCoarsePointer() || toValue(options.disabled))
       return
     hovered.value = true
     hoverTarget = 1
+    syncGlowTarget()
     let axisSign = 1
     const rect = elRef.value?.getBoundingClientRect()
     if (rect && rect.width > 0 && rect.height > 0 && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
@@ -474,6 +611,7 @@ export function useGlassMotion(
     if (!hovered.value && !pressed.value) {
       hovered.value = true
       hoverTarget = 1
+      syncGlowTarget()
     }
     const now = performance.now()
     if (hoverWobble > 0 && hasLastMove && !pressed.value) {
@@ -498,6 +636,7 @@ export function useGlassMotion(
   function onPointerLeave() {
     hovered.value = false
     hoverTarget = 0
+    syncGlowTarget()
     hasLastMove = false
     if (!pressed.value)
       resetLightTargets()
@@ -510,10 +649,15 @@ export function useGlassMotion(
     if (pullEnabled && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
       const dx = event.clientX - pressOriginX
       const dy = event.clientY - pressOriginY
-      if (!pulling.value && Math.hypot(dx, dy) > 1.5)
+      const dist = Math.hypot(dx, dy)
+      dragDeltaX = dx
+      dragDeltaY = dy
+      if (!pulling.value && dist > 1.5)
         pulling.value = true
-      pullTargetX = rubberBandPull(dx, pullResistance, maxPullPx)
-      pullTargetY = rubberBandPull(dy, pullResistance, maxPullPx)
+      pullTargetX = rubberBandPull(dx, pullResistance, activeMaxPullPx)
+      pullTargetY = rubberBandPull(dy, pullResistance, activeMaxPullPx)
+      if (cohesionEnabled && dist >= 2)
+        syncCohesion(true, { dx, dy })
     }
     if (event.pointerType !== 'touch' && !isCoarsePointer())
       updatePointerLight(event.clientX, event.clientY)
@@ -522,6 +666,10 @@ export function useGlassMotion(
 
   function onWindowPointerUp() {
     detachWindowDrag()
+    syncCohesion(false)
+    activeMaxPullPx = maxPullPx
+    dragDeltaX = 0
+    dragDeltaY = 0
     if (!pressed.value && !pulling.value)
       return
     pressed.value = false
@@ -529,6 +677,7 @@ export function useGlassMotion(
     pressTarget = 0
     pullTargetX = 0
     pullTargetY = 0
+    syncGlowTarget()
     if (!hovered.value)
       resetLightTargets()
     kick()
@@ -542,6 +691,13 @@ export function useGlassMotion(
     pressed.value = true
     pulling.value = false
     pressTarget = 1
+    syncGlowTarget()
+    const el = elRef.value
+    activeMaxPullPx = pullEnabled && cohesionEnabled && el && !prefersReducedMotion() && hasNearbyMeltPeer(el)
+      ? Math.max(maxPullPx, COHESION_MAX_PULL_PX)
+      : maxPullPx
+    dragDeltaX = 0
+    dragDeltaY = 0
     pressOriginX = Number.isFinite(event.clientX) ? event.clientX : 0
     pressOriginY = Number.isFinite(event.clientY) ? event.clientY : 0
     pullTargetX = 0
@@ -564,6 +720,15 @@ export function useGlassMotion(
         reset()
         return
       }
+      const unbindSympathy = cohesionEnabled
+        ? bindGlassMotionSympathy(el, {
+          onSympathy: setSympathyOffset,
+          onRecoil: (vx, vy) => {
+            recoilHandledInUpdate = true
+            triggerRecoil(vx, vy)
+          },
+        })
+        : undefined
       el.addEventListener('pointerenter', onPointerEnter, { passive: true })
       el.addEventListener('pointermove', onPointerMove, { passive: true })
       el.addEventListener('pointerleave', onPointerLeave, { passive: true })
@@ -572,6 +737,8 @@ export function useGlassMotion(
       el.addEventListener('pointercancel', onWindowPointerUp, { passive: true })
       onCleanup(() => {
         detachWindowDrag()
+        releaseCohesionSilently(el)
+        unbindSympathy?.()
         el.removeEventListener('pointerenter', onPointerEnter)
         el.removeEventListener('pointermove', onPointerMove)
         el.removeEventListener('pointerleave', onPointerLeave)
@@ -588,7 +755,17 @@ export function useGlassMotion(
     reset()
   })
 
-  return { style, active: isActive, hovered, pressed, pulling, reset }
+  return {
+    style,
+    active: isActive,
+    hovered,
+    pressed,
+    pulling,
+    glow: glowLevel,
+    setSympathyOffset,
+    triggerRecoil,
+    reset,
+  }
 }
 
 export interface UseGlassPressLightOptions {

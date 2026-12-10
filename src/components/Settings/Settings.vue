@@ -262,6 +262,8 @@ function setCurrentTitle() {
           >
             <LiquidGlass
               variant="control"
+              tier="micro"
+              :can-melt="false"
               interactive
               :bevel="14"
               :strength="42"

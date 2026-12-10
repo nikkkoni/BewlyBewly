@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createFirefoxGlassFilter, supportsFirefoxBackdrop } from '../utils/firefoxGlassFilter'
+import { createFirefoxGlassFilter, MIN_FIREFOX_OFFSET_PX, supportsFirefoxBackdrop } from '../utils/firefoxGlassFilter'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -53,5 +53,33 @@ describe('firefox compositor refraction', () => {
     expect(supportsFirefoxBackdrop('Mozilla/5.0 Version/18.0 Safari/605.1')).toBe(false)
     vi.stubGlobal('CSS', { supports: () => false })
     expect(supportsFirefoxBackdrop('Mozilla/5.0 Firefox/157.0')).toBe(false)
+  })
+
+  it('prunes patches whose scaled displacement falls below 0.75px while preserving symmetry and the patch cap', () => {
+    for (const [width, height, radius, edges, strength] of [
+      [1440, 64, 0, 'bottom', 34],
+      [1440, 64, 0, 'bottom', 14],
+      [600, 800, 16, 'all', 48],
+      [360, 180, 32, 'all', 20],
+    ] as const) {
+      const groups = createFirefoxGlassFilter(width, height, radius, edges, strength)
+      const patches = groups.flatMap(group => group.patches)
+      expect(patches.length).toBeGreaterThan(0)
+      expect(patches.length).toBeLessThanOrEqual(44)
+      for (const patch of patches) {
+        expect(Math.hypot(patch.dx * strength, patch.dy * strength)).toBeGreaterThanOrEqual(MIN_FIREFOX_OFFSET_PX - 1e-9)
+        if (edges === 'all') {
+          const opposite = patches.find(other => Math.abs(other.x - (width - patch.x - patch.width)) < 0.001
+            && Math.abs(other.y - (height - patch.y - patch.height)) < 0.001)
+          expect(opposite).toBeDefined()
+        }
+      }
+    }
+
+    const fullBottom = createFirefoxGlassFilter(1440, 64, 0, 'bottom', 34).flatMap(group => group.patches)
+    const reducedBottom = createFirefoxGlassFilter(1440, 64, 0, 'bottom', 14).flatMap(group => group.patches)
+    expect(reducedBottom.length).toBeLessThan(fullBottom.length)
+    expect(createFirefoxGlassFilter(360, 180, 32, 'all', 0)).toEqual([])
+    expect(() => createFirefoxGlassFilter(360, 180, 32, 'all', Number.NaN)).toThrow(RangeError)
   })
 })
