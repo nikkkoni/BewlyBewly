@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onKeyStroke } from '@vueuse/core'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import Button from '~/components/Button.vue'
+import LiquidGlass from '~/components/LiquidGlass.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useGlassMotion } from '~/composables/useGlassSpring'
 import { settings } from '~/logic'
 
 const props = withDefaults(defineProps<{
@@ -42,6 +45,15 @@ onKeyStroke('Escape', (e: KeyboardEvent) => {
 const showShortcut = ref<boolean>(false)
 const { mainAppRef } = useBewlyApp()
 const showDialog = ref<boolean>(false)
+const closeBtnRef = ref<HTMLButtonElement | null>(null)
+
+const closeMotion = useGlassMotion(closeBtnRef, {
+  hoverScale: 1.045,
+  pressScale: 1.08,
+  maxGrowPx: 6,
+  hoverWobble: 0.032,
+  pull: true,
+})
 
 const dialogWidth = computed(() => {
   return typeof props.width === 'number' ? `${props.width}px` : props.width || '400px'
@@ -159,16 +171,28 @@ function handleConfirm() {
             </div>
 
             <button
+              ref="closeBtnRef"
               type="button"
               aria-label="Close"
-              class="dialog-close bew-glass-control bew-glass-control--pill"
+              class="dialog-close bew-glass-control bew-glass-control--pill bew-glass-control--refracting"
+              :style="closeMotion.style.value"
               text="!16px" w="32px" h="32px" p-0
               flex="~ items-center justify-center shrink-0"
               ml-8 cursor="pointer"
               box-border
               @click="handleClose"
             >
-              <div i-ic-baseline-clear />
+              <LiquidGlass
+                class="dialog-close__glass"
+                variant="control"
+                interactive
+                :bevel="14"
+                :strength="42"
+                :active="closeMotion.hovered.value || closeMotion.pressed.value"
+                :disabled="settings.disableFrostedGlass"
+                :reduced="settings.reduceFrostedGlassBlur"
+              />
+              <div class="dialog-close__icon" i-ic-baseline-clear />
             </button>
           </header>
 
@@ -228,6 +252,10 @@ function handleConfirm() {
   border: none;
   box-shadow: none;
 
+  > :is(header, main) {
+    text-shadow: var(--bew-glass-text-shadow);
+  }
+
   > :is(main, footer) {
     position: relative;
     z-index: 1;
@@ -240,36 +268,35 @@ function handleConfirm() {
   box-shadow: var(--bew-shadow-4);
 }
 
-.dialog-close.bew-glass-control {
-  position: relative;
-  color: var(--bew-text-1);
+.dialog-close.bew-glass-control.bew-glass-control--refracting {
+  --dialog-close-hover-tint: rgb(255 255 255 / 22%);
 
-  &::after {
-    content: "";
+  position: relative;
+  isolation: isolate;
+  color: var(--bew-text-1);
+  background-color: transparent;
+  background-image: none;
+  border: 0;
+  box-shadow: var(--bew-shadow-1);
+  transition-property: background-color, border-color, box-shadow, color, opacity;
+
+  > .dialog-close__glass {
     position: absolute;
-    inset: -1px;
+    inset: 0;
+    z-index: 0;
     border-radius: inherit;
-    padding: 1px;
-    background: var(--bew-glass-rim-gradient);
+    overflow: hidden;
     pointer-events: none;
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
+  }
+
+  .dialog-close__icon {
+    position: relative;
+    z-index: 1;
   }
 
   &:hover {
-    background-color: var(--bew-glass-control-hover);
+    --bew-lens-tint: var(--dialog-close-hover-tint);
     color: var(--bew-theme-color);
-    transform: scale(1.05);
-  }
-
-  &:active {
-    transform: scale(0.95);
   }
 }
 
@@ -277,7 +304,7 @@ function handleConfirm() {
   transition: opacity var(--bew-glass-tempo-in) var(--bew-glass-ease);
 
   .dialog-sheet {
-    transition: transform var(--bew-glass-tempo-in) var(--bew-glass-ease);
+    transition: transform var(--bew-glass-tempo-in) var(--bew-glass-spring-ease);
   }
 }
 
@@ -285,7 +312,7 @@ function handleConfirm() {
   transition: opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
 
   .dialog-sheet {
-    transition: transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+    transition: transform var(--bew-glass-tempo-out) var(--bew-glass-spring-ease);
   }
 }
 
@@ -295,27 +322,75 @@ function handleConfirm() {
   transform: none;
 
   .dialog-sheet {
-    transform: translate(-50%, -50%) scale(0.97);
+    transform: translate(-50%, -50%) scale(0.95);
   }
 }
 
-:host(.disable-frosted-glass) .dialog-close.bew-glass-control::after,
-:root.disable-frosted-glass .dialog-close.bew-glass-control::after {
-  display: none;
+:host(.dark) .dialog-close.bew-glass-control.bew-glass-control--refracting,
+:root.dark .dialog-close.bew-glass-control.bew-glass-control--refracting {
+  --dialog-close-hover-tint: rgb(255 255 255 / 12%);
+}
+
+@mixin opaque-dialog {
+  .bew-liquid-dialog > :is(header, main) {
+    text-shadow: none;
+  }
+
+  .dialog-close.bew-glass-control.bew-glass-control--refracting {
+    --bew-lens-tint: var(--bew-glass-control);
+    background-color: var(--bew-glass-control);
+    box-shadow: none;
+
+    > .dialog-close__glass {
+      box-shadow: none;
+
+      :deep(.lens-backdrop) {
+        background: var(--bew-glass-control);
+      }
+    }
+
+    &:hover {
+      --bew-lens-tint: var(--bew-glass-control-hover);
+      background-color: var(--bew-glass-control-hover);
+
+      > .dialog-close__glass :deep(.lens-backdrop) {
+        background: var(--bew-glass-control-hover);
+      }
+    }
+  }
+}
+
+:host(.disable-frosted-glass) .dialog,
+:root.disable-frosted-glass .dialog {
+  @include opaque-dialog;
+}
+
+:host(.disable-shadow) .dialog-close.bew-glass-control.bew-glass-control--refracting,
+:root.disable-shadow .dialog-close.bew-glass-control.bew-glass-control--refracting {
+  box-shadow: none;
+
+  > .dialog-close__glass {
+    box-shadow: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .dialog-close.bew-glass-control::after {
-    display: none;
+  .dialog,
+  :host(.dark) .dialog,
+  :root.dark .dialog {
+    @include opaque-dialog;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dialog,
+  :host(.dark) .dialog,
+  :root.dark .dialog {
+    @include opaque-dialog;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog-close.bew-glass-control:hover,
-  .dialog-close.bew-glass-control:active {
-    transform: none;
-  }
-
   .modal-enter-from .dialog-sheet,
   .modal-leave-to .dialog-sheet {
     transform: translate(-50%, -50%);

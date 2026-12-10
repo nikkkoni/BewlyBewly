@@ -2,6 +2,7 @@
 import { onKeyStroke, useDebounceFn } from '@vueuse/core'
 import DOMPurify from 'dompurify'
 
+import { useGlassMotion, useSlidingGlassLens } from '~/composables/useGlassSpring'
 import { settings } from '~/logic'
 import api from '~/utils/api'
 import { findLeafActiveElement } from '~/utils/element'
@@ -15,14 +16,33 @@ import {
   removeSearchHistory,
 } from './searchHistoryProvider'
 
-defineProps<{
+const props = defineProps<{
   embedded?: boolean
   darkenOnFocus?: boolean
   blurredOnFocus?: boolean
   focusedCharacter?: string
 }>()
 
+const searchBarRef = ref<HTMLElement | null>(null)
+const suggestionListRef = ref<HTMLElement | null>(null)
 const keywordRef = ref<HTMLInputElement>()
+
+const { style: searchBarMotionStyle } = useGlassMotion(searchBarRef, {
+  hoverScale: 1.015,
+  pressScale: 1.028,
+  maxGrowPx: 4,
+  hoverWobble: 0.012,
+  pull: false,
+  disabled: computed(() => Boolean(props.embedded) || settings.value.disableFrostedGlass),
+})
+
+const { style: suggestionHoverLensStyle } = useSlidingGlassLens(suggestionListRef, '', {
+  followHover: true,
+  itemSelector: '.suggestion-item',
+  hideWhenIdle: true,
+  maxStretchX: 0.1,
+  maxStretchY: 0.24,
+})
 const isFocus = ref<boolean>(false)
 const keyword = ref<string>('')
 const suggestions = reactive<SuggestionItem[]>([])
@@ -214,8 +234,10 @@ async function handleClearSearchHistory() {
     />
 
     <div
+      ref="searchBarRef"
       class="search-bar group"
       :class="isFocus ? 'focus' : ''"
+      :style="!embedded ? searchBarMotionStyle : undefined"
       flex="~ items-center" pos="relative"
       h-inherit
     >
@@ -284,9 +306,16 @@ async function handleClearSearchHistory() {
             && keyword.length === 0
         "
         id="search-history"
-        class="bew-glass-surface"
+        class="bew-glass-surface bew-refracting-popup"
+        border="!0"
       >
-        <div class="history-list flex flex-col gap-y-2">
+        <LiquidGlass
+          class="popup-material"
+          variant="popover"
+          :disabled="settings.disableFrostedGlass"
+          :reduced="settings.reduceFrostedGlassBlur"
+        />
+        <div class="history-list flex flex-col gap-y-2" pos="relative" z="1" rounded="inherit" p-2>
           <div class="title p-2 pb-0 flex justify-between">
             <span>{{ $t('search_bar.history_title') }}</span>
             <button class="rounded-2 duration-300 pointer-events-auto cursor-pointer" hover="text-$bew-theme-color" text="base $bew-text-2" @click="handleClearSearchHistory">
@@ -320,16 +349,41 @@ async function handleClearSearchHistory() {
       <div
         v-if="isFocus && suggestions.length !== 0 && keyword.length > 0"
         id="search-suggestion"
-        class="bew-glass-surface"
+        class="bew-glass-surface bew-refracting-popup"
+        border="!0"
       >
-        <div
-          v-for="(item, index) in suggestions"
-          :key="index"
-          ref="suggestionItemRef"
-          class="suggestion-item"
-          @click="navigateToSearchResultPage(item.value)"
-        >
-          <span v-html="DOMPurify.sanitize(item.name)" />
+        <LiquidGlass
+          class="popup-material"
+          variant="popover"
+          :disabled="settings.disableFrostedGlass"
+          :reduced="settings.reduceFrostedGlassBlur"
+        />
+        <div class="suggestion-scroll" pos="relative" z="1" rounded="inherit">
+          <div
+            ref="suggestionListRef"
+            class="suggestion-list"
+            :class="{ 'is-solid': settings.disableFrostedGlass }"
+            pos="relative"
+            p-2
+          >
+            <span
+              v-if="!settings.disableFrostedGlass"
+              aria-hidden="true"
+              class="bew-glass-hover-lens"
+              :style="suggestionHoverLensStyle"
+            />
+            <div
+              v-for="(item, index) in suggestions"
+              :key="index"
+              ref="suggestionItemRef"
+              class="suggestion-item"
+              pos="relative"
+              z="1"
+              @click="navigateToSearchResultPage(item.value)"
+            >
+              <span v-html="DOMPurify.sanitize(item.name)" />
+            </div>
+          </div>
         </div>
       </div>
     </Transition>
@@ -343,7 +397,7 @@ async function handleClearSearchHistory() {
 
 .result-list-enter-active {
   transition:
-    transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-in) var(--bew-glass-spring-ease),
     opacity var(--bew-glass-tempo-in) var(--bew-glass-ease);
 }
 
@@ -356,7 +410,7 @@ async function handleClearSearchHistory() {
 .result-list-enter-from,
 .result-list-leave-to {
   opacity: 0;
-  transform: translateY(8px) scale(0.98);
+  transform: translateY(8px) scale(0.96);
 }
 
 .focus-character-enter-active,
@@ -464,13 +518,18 @@ async function handleClearSearchHistory() {
     }
   }
 
-  // Defer glass material, rim ::after, border, and shadow to .bew-glass-surface.
+  &:not(.search-embedded) .search-bar input {
+    text-shadow: var(--bew-glass-text-shadow);
+  }
+
+  // Defer glass material, rim, border, and shadow to .bew-refracting-popup + <LiquidGlass>.
   @mixin search-content {
-    --uno: "text-base outline-none w-full p-2 mt-2 absolute rounded-$bew-radius hover:block overflow-x-hidden";
+    --uno: "text-base outline-none w-full mt-2 absolute rounded-$bew-radius hover:block overflow-hidden";
+    transform-origin: top center;
   }
 
   @mixin search-content-item {
-    --uno: "px-3.5 py-2 w-full rounded-10px cursor-pointer not-first:mt-1 tracking-wider hover:bg-$bew-fill-2 hover:shadow-[var(--bew-shadow-edge-glow-1)]";
+    --uno: "px-3.5 py-2 w-full rounded-10px cursor-pointer not-first:mt-1 tracking-wider";
     transition:
       background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
       box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
@@ -482,6 +541,7 @@ async function handleClearSearchHistory() {
 
     .history-list {
       --uno: "max-h-420px important-overflow-y-auto";
+      text-shadow: var(--bew-glass-text-shadow);
 
       .title {
         --uno: "text-lg font-500";
@@ -512,7 +572,18 @@ async function handleClearSearchHistory() {
 
   #search-suggestion {
     @include search-content;
-    --uno: "max-h-420px important-overflow-y-auto";
+
+    .suggestion-scroll {
+      --uno: "max-h-420px overflow-y-auto overflow-x-hidden";
+    }
+
+    .suggestion-list {
+      text-shadow: var(--bew-glass-text-shadow);
+
+      &.is-solid .suggestion-item:hover {
+        background-color: var(--bew-fill-2);
+      }
+    }
 
     .suggestion-item {
       @include search-content-item;
@@ -520,6 +591,31 @@ async function handleClearSearchHistory() {
       &.active {
         --uno: "bg-$bew-fill-2 shadow-[var(--bew-shadow-edge-glow-1)]";
       }
+    }
+  }
+}
+
+:host(.disable-frosted-glass),
+:root.disable-frosted-glass {
+  #search-suggestion {
+    .bew-glass-hover-lens {
+      display: none;
+    }
+
+    .suggestion-item:hover {
+      background-color: var(--bew-fill-2);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #search-suggestion {
+    .bew-glass-hover-lens {
+      display: none;
+    }
+
+    .suggestion-item:hover {
+      background-color: var(--bew-fill-2);
     }
   }
 }

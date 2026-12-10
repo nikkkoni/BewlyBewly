@@ -5,6 +5,7 @@ import type { Ref, UnwrapNestedRefs } from 'vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
 import { useDark } from '~/composables/useDark'
 import { useDelayedHover } from '~/composables/useDelayedHover'
+import { useGlassMotion } from '~/composables/useGlassSpring'
 import { OVERLAY_SCROLL_BAR_SCROLL, TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
 import { AppPage } from '~/enums/appEnums'
 import { settings } from '~/logic'
@@ -52,8 +53,13 @@ const { isOutside: isOutsideTopBar } = useMouseInElement(headerTarget)
 const isLogin = ref<boolean>(true)
 
 const logo = ref<HTMLElement>() as Ref<HTMLElement>
+const loginBtnRef = ref<HTMLElement | null>(null)
 const avatarImg = ref<HTMLImageElement>() as Ref<HTMLImageElement>
 const avatarShadow = ref<HTMLImageElement>() as Ref<HTMLImageElement>
+
+const { style: loginMotionStyle } = useGlassMotion(loginBtnRef, {
+  disabled: computed(() => settings.value.disableFrostedGlass),
+})
 
 const scrollTop = ref<number>(0)
 const oldScrollTop = ref<number>(0)
@@ -498,6 +504,7 @@ defineExpose({
         class="top-bar-material"
         variant="chrome"
         edges="bottom"
+        interactive
         :disabled="settings.disableFrostedGlass"
         :reduced="settings.reduceFrostedGlassBlur"
       />
@@ -609,10 +616,24 @@ defineExpose({
               class="right-side-item"
               important-w-auto
             >
-              <a href="https://passport.bilibili.com/login" class="login">
-                <div i-solar:user-circle-bold-duotone class="text-xl mr-2" />{{
-                  $t('topbar.sign_in')
-                }}
+              <a
+                ref="loginBtnRef"
+                href="https://passport.bilibili.com/login"
+                class="login bew-glass-control bew-glass-control--tinted bew-glass-control--pill bew-glass-control--refracting"
+                :style="loginMotionStyle"
+              >
+                <LiquidGlass
+                  class="login-glass"
+                  variant="control"
+                  interactive
+                  :disabled="settings.disableFrostedGlass"
+                  :reduced="settings.reduceFrostedGlassBlur"
+                />
+                <span class="login-content" pos="relative" z-1 flex="~ items-center">
+                  <div i-solar:user-circle-bold-duotone class="text-xl mr-2" />{{
+                    $t('topbar.sign_in')
+                  }}
+                </span>
               </a>
             </div>
             <template v-if="isLogin">
@@ -662,12 +683,14 @@ defineExpose({
                   </ALink>
 
                   <Transition name="slide-in">
-                    <MomentsPop
-                      v-show="popupVisible.moments"
-                      ref="momentsTransformer"
-                      class="bew-popover"
-                      @click.stop="() => {}"
-                    />
+                    <KeepAlive>
+                      <MomentsPop
+                        v-if="popupVisible.moments"
+                        ref="momentsTransformer"
+                        class="bew-popover"
+                        @click.stop="() => {}"
+                      />
+                    </KeepAlive>
                   </Transition>
                 </div>
 
@@ -780,7 +803,7 @@ defineExpose({
 
                 <Transition name="slide-in">
                   <MorePop
-                    v-show="popupVisible.more"
+                    v-if="popupVisible.more"
                     ref="moreTransformer"
                     class="bew-popover"
                     @click.stop="() => {}"
@@ -937,6 +960,10 @@ defineExpose({
 
 <style lang="scss" scoped>
 .liquid-top-bar {
+  > main {
+    text-shadow: var(--bew-glass-text-shadow);
+  }
+
   .top-bar-material {
     inset: 0;
     border-radius: 0;
@@ -946,17 +973,13 @@ defineExpose({
     --bew-lens-tint: rgb(20 24 34 / 38%);
   }
 
-  &.force-white-icon .right-side .right-side-item .login {
-    background-color: rgb(255 255 255 / 16%);
-    border-color: rgb(255 255 255 / 30%);
-    color: white !important;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 32%);
+  &.force-white-icon .right-side .right-side-item:not(.avatar) > a:not(.login) {
+    text-shadow: 0 1px 2px rgb(0 0 0 / 42%);
+  }
 
-    &:hover {
-      background-color: var(--bew-theme-color) !important;
-      border-color: rgb(255 255 255 / 32%);
-      text-shadow: none;
-    }
+  &.force-white-icon .right-side .right-side-item .login {
+    --bew-glass-tint-color: var(--bew-theme-color);
+    color: white !important;
   }
 
   @media (max-width: 640px) {
@@ -979,16 +1002,20 @@ defineExpose({
 
 .slide-in-enter-active {
   --uno: "pointer-events-none transform-gpu";
+  transform-origin: top center;
   transition:
-    transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
+    transform var(--bew-glass-tempo-in) var(--bew-glass-spring-ease),
+    scale var(--bew-glass-tempo-in) var(--bew-glass-spring-ease),
     opacity var(--bew-glass-tempo-in) var(--bew-glass-ease),
-    margin-top var(--bew-glass-tempo-in) var(--bew-glass-ease);
+    margin-top var(--bew-glass-tempo-in) var(--bew-glass-spring-ease);
 }
 
 .slide-in-leave-active {
   --uno: "pointer-events-none transform-gpu";
+  transform-origin: top center;
   transition:
     transform var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    scale var(--bew-glass-tempo-out) var(--bew-glass-ease),
     opacity var(--bew-glass-tempo-out) var(--bew-glass-ease),
     margin-top var(--bew-glass-tempo-out) var(--bew-glass-ease);
 }
@@ -996,6 +1023,7 @@ defineExpose({
 .slide-in-leave-to,
 .slide-in-enter-from {
   --uno: "transform mt--10px opacity-0";
+  scale: 0.94;
 }
 
 .slide-out-enter-active,
@@ -1114,6 +1142,7 @@ defineExpose({
     --uno: "text-xs leading-0 z-6 min-w-14px h-14px";
     --uno: "grid place-items-center";
     --uno: "bg-$bew-theme-color text-white shadow-$bew-shadow-1";
+    text-shadow: none;
   }
 
   .unread-dot {
@@ -1122,7 +1151,7 @@ defineExpose({
   .right-side-item {
     --uno: "relative text-$bew-text-1 flex items-center";
 
-    &:not(.avatar) a,
+    &:not(.avatar) a:not(.login),
     & .notifications {
       --uno: "text-lg grid place-items-center rounded-40px relative z-5";
       --uno: "h-34px w-34px";
@@ -1132,15 +1161,15 @@ defineExpose({
         border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
         box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
         color var(--bew-glass-tempo-out) var(--bew-glass-ease),
-        transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+        transform var(--bew-glass-tempo-out) var(--bew-glass-spring-ease);
 
       &:active {
         transform: scale(0.94);
       }
     }
 
-    &.active a,
-    & a:hover,
+    &.active a:not(.login),
+    & a:not(.login):hover,
     & .notifications:hover,
     & .notifications:active {
       --uno: "bg-$bew-fill-2";
@@ -1179,21 +1208,48 @@ defineExpose({
   }
 
   .right-side-item .login {
-    --uno: "!w-auto !flex items-center bg-$bew-theme-color-10";
-    --uno: "rounded-full important:text-$bew-theme-color important:px-4 hover:important-bg-$bew-theme-color hover:important-text-white important:text-base";
-    border: 1px solid var(--bew-theme-color-30);
-    box-shadow: var(--bew-shadow-edge-glow-1);
+    --bew-glass-tint-color: var(--bew-theme-color);
+    --uno: "relative z-5 h-34px !w-auto !flex items-center justify-center rounded-full important:text-white important:px-4 important:text-base text-nowrap";
     filter: none;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 28%);
+    transition:
+      border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+    .login-glass {
+      z-index: -1;
+    }
 
     &:hover {
-      background-image: linear-gradient(
-        180deg,
-        rgb(255 255 255 / 28%) 0%,
-        rgb(255 255 255 / 6%) 46%,
-        rgb(0 0 0 / 10%) 100%
-      );
-      border-color: rgb(255 255 255 / 28%);
-      box-shadow: var(--bew-glass-control-edge-tinted);
+      border-color: rgb(255 255 255 / 54%);
+      box-shadow:
+        var(--bew-glass-control-edge-tinted),
+        0 6px 20px -4px color-mix(in srgb, var(--bew-theme-color) 58%, transparent);
+    }
+  }
+}
+
+:host(.disable-frosted-glass),
+:root.disable-frosted-glass {
+  .right-side .right-side-item .login {
+    text-shadow: none;
+
+    &:hover {
+      border-color: transparent;
+      box-shadow: none;
+      filter: brightness(1.06);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .right-side .right-side-item .login {
+    text-shadow: none;
+
+    &:hover {
+      border-color: transparent;
+      box-shadow: none;
     }
   }
 }

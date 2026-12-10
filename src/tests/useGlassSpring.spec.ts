@@ -294,4 +294,43 @@ describe('useGlassSpring and interaction helpers', () => {
     expect(frames.size).toBe(0)
     scope.stop()
   })
+
+  it('respects computed container padding mid-glide and clamps vertical travel against scrollHeight when padding is omitted', async () => {
+    const container = document.createElement('div')
+    container.style.padding = '6px 8px 10px 6px'
+    Object.defineProperty(container, 'clientWidth', { value: 180 })
+    Object.defineProperty(container, 'scrollWidth', { value: 180 })
+    Object.defineProperty(container, 'clientHeight', { value: 120 })
+    Object.defineProperty(container, 'scrollHeight', { value: 260 })
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 180, height: 120, right: 180, bottom: 120, x: 0, y: 0, toJSON: () => ({}) })
+
+    const topRow = document.createElement('div')
+    topRow.className = 'opt'
+    const farRow = document.createElement('div')
+    farRow.className = 'opt'
+    vi.spyOn(topRow, 'getBoundingClientRect').mockReturnValue({ left: 6, top: 6, width: 166, height: 36, right: 172, bottom: 42, x: 6, y: 6, toJSON: () => ({}) })
+    vi.spyOn(farRow, 'getBoundingClientRect').mockReturnValue({ left: 6, top: 204, width: 166, height: 36, right: 172, bottom: 240, x: 6, y: 204, toJSON: () => ({}) })
+    container.append(topRow, farRow)
+
+    const containerRef = ref<HTMLElement | null>(container)
+    const scope = effectScope()
+    const lens = scope.run(() => useSlidingGlassLens(containerRef, '', {
+      followHover: true,
+      itemSelector: '.opt',
+      hideWhenIdle: true,
+    }))!
+    await Promise.resolve()
+
+    topRow.dispatchEvent(pointerEvt('pointerover'))
+    farRow.dispatchEvent(pointerEvt('pointerover'))
+    flushFrames(4)
+    const match = String(lens.style.value.transform).match(/translate3d\((-?[\d.]+)px,\s*(-?[\d.]+)px,\s*0\)/)!
+    expect(Number(match[1])).toBeGreaterThanOrEqual(6)
+    expect(Number.parseFloat(String(lens.style.value.width))).toBeLessThanOrEqual(166)
+
+    flushFrames(180)
+    expect(lens.style.value.transform).toBe('translate3d(6.00px, 204.00px, 0)')
+    expect(frames.size).toBe(0)
+    scope.stop()
+  })
 })

@@ -996,14 +996,14 @@ onBeforeUnmount(() => {
 
   &.is-opaque {
     .lens-backdrop {
-      background: var(--bew-glass-solid-fill);
+      background: var(--bew-lens-solid-fill, var(--bew-glass-solid-fill));
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
 
     .lens-rim {
       padding: 1px;
-      background: var(--bew-border-color);
+      background: var(--bew-lens-solid-border, var(--bew-border-color));
     }
 
     &.is-bottom-edge .lens-rim {

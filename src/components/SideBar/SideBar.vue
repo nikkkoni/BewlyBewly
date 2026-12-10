@@ -123,6 +123,12 @@ function toggleHideSidebar(hide: boolean) {
   transition:
     transform var(--bew-glass-tempo-in) var(--bew-glass-ease),
     opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  // Keep child buttons and their ::after hit area strictly above .bew-glass-surface::before (z-index: -1).
+  > * {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 .ctrl-btn {
@@ -137,7 +143,7 @@ function toggleHideSidebar(hide: boolean) {
   --b-button-shadow-active: var(--bew-glass-control-edge);
 
   transition:
-    transform 240ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    transform 240ms var(--bew-glass-spring-ease),
     background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
     box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
 

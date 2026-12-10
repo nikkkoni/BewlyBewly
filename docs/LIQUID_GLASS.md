@@ -1,14 +1,12 @@
 # 液态玻璃外观
 
-本分支将顶栏、Dock、独立搜索框、首页切换控件、设置和对话框改为具有**背景折射**的玻璃表面。控件边缘会弯曲背后的文字、图片和线条；前景文字与按钮保持正常渲染。圆角浮层另有轻微色散和随指针移动的高光。
+本分支将顶栏、Dock、独立搜索框、首页切换控件、设置面板、对话框、按需弹出的菜单浮层及关键交互控件升级为高通透、强折射的 **Liquid Glass v2** 玻璃表面。控件边缘会弯曲背后的文字、图片和线条，并带轻微 RGB 色散与随指针旋转的高光描边；前景文字与按钮保持清晰渲染并辅以轻量 `--bew-glass-text-shadow`。
 
-顶栏只保留一层通栏玻璃，取消外层胶囊、厚阴影与内层搜索框的独立滤镜。搜索输入使用浅色填充，页面切换使用文字和下划线，避免玻璃表面互相嵌套。
+顶栏保留一层通栏底边折射玻璃（`edges="bottom" interactive`），取消外层胶囊、厚阴影与内嵌搜索框的独立滤镜；内嵌搜索输入采用单层凹槽填充，页面切换使用文字和下划线，避免无意义的滤镜堆叠。顶栏未登录态 `.login` 胶囊、Dock 旁的悬浮刷新／回到顶部圆形按钮、`Dialog` 与 `Settings` 关闭按钮均挂载实时 `<LiquidGlass variant="control" interactive>`（`.bew-glass-control--refracting`）。
 
-消息、投稿菜单和设置侧栏也使用背景折射。历史、收藏、动态、频道等长列表浮层，以及搜索建议、侧边工具栏和卡片菜单统一使用透明填充、边缘高光与面板模糊。按钮、输入框、下拉选择、开关、滑块和设置分组使用轻量玻璃样式，嵌套控件不重复模糊背景。视频封面和文字直接排布，不添加外层卡片底板、边框、阴影或内边距；长列表不逐视频创建折射滤镜。
+顶栏全部按需弹出的浮层（`UploadPop`、`NotificationsPop`、`MorePop`、`UserPanelPop`、`OldUserPanelPop`、`ChannelsPop`、`FavoritesPop`、`HistoryPop`、`MomentsPop`、`WatchLaterPop`）、搜索历史／建议下拉面板、视频卡片右键菜单与设置侧栏均挂载 `<LiquidGlass variant="popover">`（`.bew-glass-surface.bew-refracting-popup`），仅在打开时折射，闲置开销接近零；内部滚动内容独立置于 `position: relative; z-index: 1` 子容器，使底层 `.popup-material` 始终锚定浮层边框。`Button`（通透／半透着色态）、`Input`、`Select`（触发器与下拉）、`Radio`（可拖拽放大水滴开关）与 `Slider`（放大胶囊滑块）等交互控件配合真实 `<LiquidGlass>` 材质层协同工作；设置分组使用无额外模糊的 `.bew-glass-surface--subtle`。视频封面和文字直接排布，不添加外层卡片底板，长信息流卡片（`VideoCard` / `BangumiCard`）不逐项创建折射滤镜。
 
-材质分层兼顾通透度、轮廓立体感与复杂封面上的可读性：折射表面通过 `<LiquidGlass>` 的 6 组语义 `variant`（`chrome`、`control`、`lens`、`search`、`popover`、`modal`）统一控制折射剖面、模糊、饱和度与双主题着色；通栏顶栏使用 `edges="bottom"` 仅沿底边折射与打光。长列表浮层、侧边工具栏与菜单使用 Tier 2 磨砂面板 `.bew-glass-surface`（`--bew-filter-glass-1` 为 `blur(11px) saturate(152%)`，`--bew-filter-glass-2` 为 `blur(16px) saturate(150%)`，浅／深色面板填充均为 66%）；设置分组与关于页信息面板使用 `.bew-glass-surface--subtle` 浅透内嵌面板且不叠加 `backdrop-filter`；控件提供通透（`.bew-glass-control`）与着色光泽斜边（`.bew-glass-control--tinted`）两种材质；首页激活标签在 `<LiquidGlass variant="control">` 胶囊内使用滑动玻璃透镜 `.bew-glass-lens-indicator`（凹槽轨道类 `.bew-glass-track` 用于 `Radio` 开关及番剧时间表非当日时间标签）；视频封面角标与壁纸预览悬浮操作按钮使用 Tier 2 暗色半透明胶囊 `.bew-glass-badge`（`rgb(18 18 22 / 56%)`、`blur(8px) saturate(135%)` 与 `1px` 对角白色细边）。“降低毛玻璃模糊强度”与“禁用毛玻璃效果”会逐级降级或切换为实色表面。
-
-刷新／回到顶部的小按钮和默认隐藏的顶栏切换按钮使用透明填充和边缘高光，避免独立的背景模糊触发移动内容重绘；隐藏按钮也不保留后台模糊层。顶栏、Dock 等主要表面的滚动折射继续保留。
+材质分层兼顾晶莹通透度、轮廓立体感与复杂背景上的可读性：折射表面通过 `<LiquidGlass>` 的 6 组语义 `variant`（`chrome`、`control`、`lens`、`search`、`popover`、`modal`）统一控制折射剖面、模糊、色散、饱和度、亮度增益与双主题着色，并支持 `active`（抬升光照层与高光）与 `clear`（`3%` 浅色 / `2%` 深色清透水滴着色）修饰 prop。Tier 2 磨砂面板 `.bew-glass-surface` 将半透填充与 `backdrop-filter`（`--bew-filter-glass-1: blur(3.5px) saturate(185%) brightness(1.05/1.04)`，`--bew-filter-glass-2: blur(5.5px) saturate(180%) brightness(1.04/1.03)`，填充浅色 `26%` 白 / 深色 `34%` 深蓝灰）移至 `::before`（`position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none`）并搭配零优先级 `isolation: isolate`，避免 Chromium 在父元素建立 Backdrop Root 扁平化或拦截子级 `<LiquidGlass>` 的 SVG 折射；在 `.bew-refracting-popup::before` 上自动禁用以避免重复叠加。视频封面角标与暗色提示使用 `.bew-glass-badge`（`rgb(18 18 22 / 56%)`、`blur(4px) saturate(155%)` 与 `1px` 对角白色细边）。“降低毛玻璃模糊强度”与“禁用毛玻璃效果”会逐级降级或回退为高对比度实色表面。
 
 ## 开源参考
 
@@ -48,18 +46,22 @@
 
 | `variant` | 典型表面 | `bendMode` | `strength`（底边） | `frost`（底边） | `bevel` | `dispersion` | `saturate` | 浅色 / 深色着色 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `chrome` | 顶栏、Dock（默认） | `bezel` | `26`（`18`） | `1.4`（`2.6`） | `22` | `0.055`（三通道） | `1.58` | `rgb(255 255 255 / 32%)` / `rgb(20 22 28 / 38%)` |
-| `control` | 紧凑可交互玻璃控件 | `edge` | `32`（`20`） | `0.6`（`1.6`） | `18` | `0.065`（三通道） | `1.5` | `rgb(255 255 255 / 28%)` / `rgb(22 24 30 / 36%)` |
-| `lens` | 轻量激活透镜 | `edge` | `28`（`18`） | `0.35`（`1.2`） | `16` | `0.065`（三通道） | `1.45` | `rgb(255 255 255 / 66%)` / `rgb(255 255 255 / 16%)` |
-| `search` | 独立搜索框 | `bezel` | `22`（`16`） | `3.5`（`3`） | `17` | `0`（单次无色散） | `1.75` | `rgb(255 255 255 / 58%)` / `rgb(22 24 30 / 58%)` |
-| `popover` | 折射浮层、设置侧栏 | `bezel` | `22`（`16`） | `9`（`6`） | `22` | `0`（单次无色散） | `1.5` | `rgb(255 255 255 / 66%)` / `rgb(20 21 26 / 64%)` |
-| `modal` | 设置主面板、对话框 | `radial` | `26`（`18`） | `12`（`8`） | `26` | `0`（单次无色散） | `1.46` | `rgb(255 255 255 / 78%)` / `rgb(22 23 28 / 74%)` |
+| `chrome` | 顶栏、Dock（默认） | `bezel` | `52`（`34`） | `0.25`（`0.9`） | `24` | `0.11`（三通道） | `1.88` | `rgb(255 255 255 / 14%)` / `rgb(16 20 28 / 18%)`（底边 `22%` / `28%`） |
+| `control` | 可交互玻璃控件、登录胶囊、Dock 悬浮按钮、关闭按钮 | `edge` | `56`（`34`） | `0`（`0.8`） | `22` | `0.125`（三通道） | `1.92` | `rgb(255 255 255 / 12%)` / `rgb(18 22 32 / 16%)` |
+| `lens` | 放大水滴／滑块胶囊透镜 | `edge` | `62`（`36`） | `0`（`0.6`） | `20` | `0.14`（三通道） | `2.0` | `rgb(255 255 255 / 16%)` / `rgb(255 255 255 / 10%)` |
+| `search` | 独立搜索框 | `bezel` | `46`（`28`） | `0.7`（`0.8`） | `22` | `0.08`（三通道） | `1.95` | `rgb(255 255 255 / 20%)` / `rgb(16 20 28 / 24%)` |
+| `popover` | 顶栏浮层、搜索下拉、右键菜单、设置侧栏 | `bezel` | `44`（`26`） | `2.0`（`1.6`） | `26` | `0.055`（三通道） | `1.84` | `rgb(255 255 255 / 26%)` / `rgb(14 18 26 / 34%)` |
+| `modal` | 设置主面板、对话框 | `bezel` | `48`（`28`） | `3.2`（`2.2`） | `30` | `0.04`（三通道） | `1.76` | `rgb(255 255 255 / 34%)` / `rgb(14 17 24 / 42%)` |
 
-- **三种折射剖面（`bendMode`）**：均使用平滑圆角距离场 `smoothedCornerField`（`fr = max(radius, band)` 与真实圆角平滑过渡）消除小圆角对角折痕，并围绕中性值 `128` 做对称舍入编码。`bezel` 采用圆弧凸面 `1 - sqrt((2 - x) * x)`；`edge` 采用幂次边缘衰减 `(1 - smoothstep(0, bevel, -d))^1.6`；`radial` 在 `0.7 × min(halfW, halfH)`（底边模式为 `0.7 × halfH`）内按 `ratio^12` 向中心（底边模式向上）收缩。
-- **sRGB 滤镜与单次无色散路径**：SVG `<filter>` 显式指定 `color-interpolation-filters="sRGB"`，避免默认的 `linearRGB` 使通道值 `128` 偏离 `0.5` 中性点导致背景整体偏移。`search`、`popover`、`modal` 以及开启 `reduced` 的任意表面仅执行单次无色散 `feDisplacementMap`；`chrome`、`control`、`lens` 在完整模式下执行三通道 RGB 位移并 `screen` 混合。Firefox 曲面路径将 `saturate()` 上限限制在 `1.35`。
-- **烘焙双主题 3D 光照贴图**：`createGlassShadingMap` 基于同一平滑距离场与凸面高度曲线（`t = u^(1/1.4)`、`h = sqrt(1 - (1 - t)^2)`，`DESIGN_HEIGHT = 120`）为浅色和深色主题分别烘焙 PNG 光照层（`.lens-shading`），包含顶部冠面柔光、内侧暗部折射槽、内肩反光弧、暖色底部焦散 `#ffebdb`、掠射 Fresnel 反光、约 `1.22px` 对角 Glisse 镜面描边与外缘 containment 细线；在 CSS `frost` 回退模式下同样保留。位移贴图（`lensCache`）与光照贴图（`shadingCache`）各自维护 **48 项真 LRU 缓存**，单边上限 `1536px`、面积上限 `180_000` 像素；短边 `min(w, h) > 64px` 时按 `8px` 步进量化，短边 `<= 64px` 的胶囊／按钮保持精确尺寸。
-- **无空转弹簧与按压光斑（`src/composables/useGlassSpring.ts`）**：`stepSpring` 采用解析式阻尼谐振子（`dt <= 1/30s`），收敛后立即取消 `rAF`，静止时零后台回调；开启 `prefers-reduced-motion: reduce` 时直接吸附目标值。内置 `GLASS_SPRINGS`：`press { omega: 16, zeta: 0.6 }`、`hoverX { omega: 17, zeta: 0.42 }`、`hoverY { omega: 12, zeta: 0.34 }`、`slide { omega: 14, zeta: 0.75 }`。提供 `useGlassMotion`（默认 `pressScale = 1.045`、`hoverScale = 1.022`、`maxGrowPx = 4`，静止返回 `{}`）、`useGlassPressLight`（配合 `<LiquidGlass interactive>` 渲染 `.lens-press-light` 径向白色光斑，`240ms` 渐亮 / `420ms` 渐隐，半径钳制在 `36–180px`，浅／深色峰值 `0.28` / `0.16`）与 `useSlidingGlassLens`（驱动首页激活标签滑动玻璃透镜，默认移动拉伸上限 `maxStretchX = 0.1`、`maxStretchY = 0.18`）。CSS 过渡节奏令牌为 `--bew-glass-ease: cubic-bezier(0.23, 1, 0.32, 1)`、`--bew-glass-tempo-in: 250ms`、`--bew-glass-tempo-out: 200ms`。
-- **控件与分层工具类（`src/styles/liquidGlass.scss`）**：`.bew-glass-control` 提供无嵌套模糊的通透成型按钮表面，`.bew-glass-control--tinted` 为带底色的激活／强调按钮叠加光泽斜边与内槽阴影（辅以 `--pill` 与 `--floating` 修饰类）；`.bew-glass-surface--subtle` 用于设置分组等内嵌面板（无 `backdrop-filter`，浅色 `42%` 白 / 深色 `5.5%` 白，禁用毛玻璃时回退 `--bew-content-alt-solid`）；`.bew-glass-badge` 用于视频封面与壁纸预览上的暗色半透明浮层胶囊（双主题统一 `rgb(18 18 22 / 56%)` 与白字投影，降模糊时 `blur(4px) saturate(120%)`，禁用毛玻璃时 `rgb(24 24 28 / 92%)` 实底）；`.bew-glass-scrim` 用于模态遮罩（浅色 `30%` / 深色 `38%` 黑）。
+- **三种折射剖面（`bendMode`）**：均使用平滑圆角距离场 `smoothedCornerField`（`fr = max(radius, band)` 与真实圆角平滑过渡）消除小圆角对角折痕，并围绕中性值 `128` 做对称舍入编码。`bezel` 采用饱满圆弧凸面 `(1 - sqrt((2 - x) * x))^0.72`（保持进入平坦中心的 C1 零斜率）；`edge` 采用幂次边缘衰减 `(1 - smoothstep(0, bevel, -d))^1.32`；`radial` 在 `0.72 × min(halfW, halfH)`（底边模式为 `0.72 × halfH`）内混合 `bezel` 圆弧与 `ratio^5` 径向尾项。
+- **sRGB 滤镜、亮度增益与降模糊单通道路径**：SVG `<filter>` 显式指定 `color-interpolation-filters="sRGB"`，避免默认的 `linearRGB` 使通道值 `128` 偏离 `0.5` 中性点导致背景整体偏移。完整模式下 6 组预设均执行三通道 RGB 色散位移并 `screen` 混合，同时叠加轻微亮度增益（浅色 `1.06` / 深色 `1.04`，`active` 时 `1.1` / `1.09`）；开启 `reduced` 时任意表面切换为 `dispersion = 0` 单次无色散位移，强度与模糊减半，Tier 2 磨砂降至 `blur(1.5px) saturate(135%)` 且着色提高至 `48–54%`。Firefox 曲面路径将 `saturate()` 上限限制在 `1.35`。
+- **烘焙双主题 3D 光照贴图与 `2×` 小尺寸超采样**：`createGlassShadingMap` 基于同一平滑距离场与凸面高度曲线（`t = u^(1/1.4)`、`h = sqrt(1 - (1 - t)^2)`，`DESIGN_HEIGHT = 120`）为浅色和深色主题分别烘焙 PNG 光照层（`.lens-shading`）；平坦中心区保持 literal alpha `0` 以维持晶莹清透，仅刻画紧致内暗部轮廓、冷青色顶部冠面弯月、暖色 `#ffebdb` 底部焦散、`(1 - nz)^5` Fresnel 反光与约 `1.35px` 对角镜面描边（`135°/315°`）。`computeMapDimensions` 对 `max(w, h) <= 120px`（`SUPERSAMPLE_MAX_SIDE = 120`）的小胶囊／圆形按钮启用 **`2×` 超采样**（仍受单边 `1536px` 与面积 `180_000` 像素约束）；短边 `min(w, h) > 64px` 按 `8px` 步进量化，短边 `<= 64px` 保持精确尺寸。位移贴图（`lensCache`）与光照贴图（`shadingCache`）各自维护 **96 项真 LRU 缓存**（`MAX_CACHE_ENTRIES = 96`，保留逐字节 Xray 安全复制）。
+- **水滴弹簧、凝胶拖拽与旋转描边（`src/composables/useGlassSpring.ts`）**：`stepSpring` 采用解析式阻尼谐振子（`dt <= 1/30s`），收敛后立即取消 `rAF`，静止时返回 `{}` 保持零后台开销；开启 `prefers-reduced-motion: reduce` 时直接吸附目标值。内置 `GLASS_SPRINGS`：`press { omega: 16, zeta: 0.6 }`、`hoverX { omega: 17, zeta: 0.42 }`、`hoverY { omega: 12, zeta: 0.34 }`、`slide { omega: 14, zeta: 0.75 }`、`drag { omega: 38, zeta: 0.92 }`、`pullRelease { omega: 20, zeta: 0.44 }`、`light { omega: 18, zeta: 0.85 }`。
+  - `useGlassMotion`：默认 `hoverScale = 1.045`、`pressScale = 1.08`、`maxGrowPx = 6`、各向异性悬停水滴晃动 `hoverWobble = 0.032`，以及渐近式凝胶 `PULL` 拖拽（`pull = true`、`pullResistance = 0.55`、`maxPullPx = 8`，`stretchMax = 0.14` 且 `minSide <= 52px` 时升至 `0.18`，按面积守恒 `(1 + kx) / sqrt(1 + ky)` 挤压拉伸；独立搜索框设为 `pull: false` 以保持文本拖选流畅）。同时阻尼输出 `--lens-light-x/y`、随指针偏转 `40%` 的旋转 Fresnel 描边角 `--lens-rim-angle`（`computeRimAngle`，`135° ± 42°`）、`--lens-hover` 与 `--lens-press`（`<LiquidGlass interactive>` 亦独立驱动上述变量）。
+  - `useGlassPressLight`：配合 `<LiquidGlass interactive>` 渲染 `.lens-press-light` 径向白色光斑，`220ms` 渐亮 / `380ms` 渐隐，半径钳制在 `36–180px`，浅／深色峰值 `0.38` / `0.26`。
+  - `useSlidingGlassLens`：默认移动拉伸上限 `maxStretchX = 0.14`、`maxStretchY = 0.24`（首页标签栏与布局切换采用 `0.16` / `0.24`），并支持 `followHover`、`itemSelector`、`hideWhenIdle` 驱动 `.bew-glass-hover-lens` 滑移弯曲高光胶囊（用于 `UploadPop`、`MorePop`、`ChannelsPop`、`VideoCardContextMenu`、搜索建议列表、`Dock` 导航项与 `Settings` 侧栏；容器须绑定于非滚动内层节点以避免高度钳制）。
+  - CSS 过渡节奏令牌包含 `--bew-glass-ease: cubic-bezier(0.23, 1, 0.32, 1)`、`--bew-glass-spring-ease: cubic-bezier(0.22, 1.28, 0.36, 1)`、`--bew-glass-tempo-in: 250ms`、`--bew-glass-tempo-out: 200ms`。
+- **控件与嵌套折射工具类（`src/styles/liquidGlass.scss`）**：将描边色标拆分为 `--bew-glass-rim-stops` / `--bew-glass-rim-subtle-stops`，使子元素能根据各自的 `--lens-rim-angle` 实时重算 `linear-gradient()`。`.bew-glass-surface` 将模糊底板置于 `::before` 以解除 Chromium 嵌套 Backdrop Root 阻断（`OldTopBar.vue` 的顶部 30px 悬停桥接仅作用于非 `.bew-glass-surface` 或 `.bew-refracting-popup` 浮层，避免覆盖 `::before` 磨砂层）。`.bew-glass-control--refracting` 用于包裹直属 `<LiquidGlass>` 的实折射按钮／胶囊；叠加 `.bew-glass-control--tinted` 与 `--bew-glass-tint-color` 后呈现 `60%` 浅色 / `64%` 深色半透宝石玻璃着色（禁用毛玻璃或 `prefers-reduced-transparency: reduce` 时回退实色）。`.bew-glass-hover-lens` 提供菜单与列表行间滑移的弯月高光胶囊（禁玻璃时自动隐藏并恢复背景 hover）。`.bew-glass-surface--subtle` 用于内嵌分组面板（无 `backdrop-filter`，浅色 `18%` 白 / 深色 `6%` 白）；`.bew-glass-scrim` 用于模态遮罩（浅色 `26%` / 深色 `34%` 黑）。
 
 ## 实现
 
@@ -67,15 +69,15 @@
 - `src/utils/liquidGlassOptics.ts`：`GLASS_VARIANTS` 变体表、分辨率上限与 `8px` 量化、圆角距离场 `roundRectSdf`、平滑圆角场 `smoothedCornerField`、凸面高度与 3D 法线 `bevelHeightAndNormal`、`bezel` / `edge` / `radial` 剖面求值以及对称通道编码 `encodeSymmetricChannel`。
 - `src/composables/useGlassSpring.ts`：解析式无空转阻尼弹簧 `stepSpring` / `useGlassSpring`，以及悬停按压微动效 `useGlassMotion`、按压径向光斑 `useGlassPressLight` 与滑动标签透镜 `useSlidingGlassLens`。
 - `src/utils/firefoxGlassFilter.ts`：按共享平滑距离场生成原生边缘位移分区（支持 `edges="bottom"`），限制滤镜图规模；仅在尺寸或启用状态改变时计算。
-- `src/utils/glassLens.ts`：生成位移贴图（`createGlassLensMap`）与双主题 3D 斜边／描边／焦散光照贴图（`createGlassShadingMap`），以双 48 项真 LRU 缓存复用 PNG Data URL，并逐字节复制 `ImageData`。
-- `src/utils/curvedGlassLens.ts`：Firefox 连续圆弧剖面，复用 `liquidGlassOptics.ts` 的平滑距离场单位法线确定折射方向；边缘压缩向内平滑衰减，蓝通道保存细窄的方向高光（支持 `edges="bottom"` 与自定义 `bevel`）。
+- `src/utils/glassLens.ts`：生成位移贴图（`createGlassLensMap`）与双主题 3D 斜边／描边／焦散光照贴图（`createGlassShadingMap`），以双 96 项真 LRU 缓存复用 PNG Data URL，并逐字节复制 `ImageData`。
+- `src/utils/curvedGlassLens.ts`：Firefox 连续圆弧剖面（`arc^0.78` 衰减，传入 `bevel` 上限 `30`、默认上限 `18`），复用 `liquidGlassOptics.ts` 的平滑距离场单位法线确定折射方向；边缘压缩向内平滑衰减，蓝通道保存细窄的方向高光（支持 `edges="bottom"` 与自定义 `bevel`）。
 - `src/utils/firefoxGlass.ts`：背景选择、Shadow DOM 图像注册、滚动位置和裁剪同步，以及引用计数与注销。
 - `src/utils/glassMotion.ts`：所有玻璃表面共享的滚动监听与帧调度。
 - `src/utils/glassGeometry.ts`：同一帧共享背景尺寸、样式与祖先裁剪测量，下一帧重新读取以适应布局变化。
 - `src/utils/glassSceneRenderer.ts`：图层增删交给 Vue，位置变化直接更新对应样式，跳过未变化的属性。
 - `src/styles/liquidGlass.scss`：浅色 / 深色着色令牌、双层阴影、Tier 2 磨砂面板、内嵌分组面板、通透／着色控件、滑动透镜轨道、缩略图胶囊、模态遮罩，以及性能与辅助显示回退。
 
-SVG 位移贴图与光照贴图只在尺寸、变体、主题或启用状态改变时生成，并受单边 `1536px` / 面积 `180_000` 像素、量化分桶与双 48 项真 LRU 缓存约束。SVG 曲面模式由 Firefox 绘制实时元素图像，脚本同步其位置；原生模式直接处理合成背景。
+SVG 位移贴图与光照贴图只在尺寸、变体、主题或启用状态改变时生成，并受单边 `1536px` / 面积 `180_000` 像素、`<= 120px` 的 `2×` 超采样、量化分桶与双 96 项真 LRU 缓存约束。SVG 曲面模式由 Firefox 绘制实时元素图像，脚本同步其位置；原生模式直接处理合成背景。
 
 ### 已移除的 Firefox WebGL 试验（历史记录）
 
@@ -107,7 +109,7 @@ Firefox 用 `document.mozSetImageElement()` 显式注册扩展 Shadow DOM 内的
 
 监听覆盖扩展内部、嵌套容器与原生页面。背景仍在玻璃范围内时复用注册图像，完全离开后释放；只在页面结构变化后重新查找背景。完整模式使用三个轻微不同的位移幅度产生色散，降低强度后只保留单次位移。视频区域不绘制额外卡片底板。Firefox 的 [APZ 异步滚动](https://firefox-source-docs.mozilla.org/performance/scroll-linked_effects.html) 可能先于主线程更新，因此繁重页面上仍可能出现折射延迟；这次曲面移植改善观感，并未消除该机制的同步限制。
 
-折射默认集中在最多 18px 的边缘区域（传入自定义 `bevel` 或由 `variant` 指定时上限为 24px），中心保持中性。宽顶栏使用单位法线并配合 `edges="bottom"`，避免长宽比例放大侧边形变。细窄高光来自同一曲面贴图与 `.lens-shading` 光照层，额外的指针跟随高光 `.lens-rim` 仅通过遮罩作用于外缘描边（`1.15px`，底边模式 `1.25px`），减少对内容区域的灰白覆盖。浅色和深色模式共用几何、分别着色与烘焙光照。
+折射默认集中在最多 18px 的边缘区域（传入自定义 `bevel` 或由 `variant` 指定时上限为 30px），中心保持中性。宽顶栏使用单位法线并配合 `edges="bottom"`，避免长宽比例放大侧边形变。细窄高光来自同一曲面贴图与 `.lens-shading` 光照层，额外的指针跟随高光 `.lens-rim` 仅通过遮罩作用于外缘描边（`1.3px`，底边模式 `1.35px`），减少对内容区域的灰白覆盖。浅色和深色模式共用几何、分别着色与烘焙光照。
 
 多个玻璃表面共享注册图像，禁用、卸载或组件缓存停用时释放引用和监听器。单个表面最多使用 24 个绘制区域。Firefox 扩展中的 Canvas 缓冲区采用逐数值复制，避免隔离环境对跨域 JavaScript 对象的访问错误，无需新增权限。
 
@@ -117,7 +119,7 @@ Firefox 这条路线重绘所选页面区域，而非读取浏览器完整合成
 
 构建：`pnpm build`、`pnpm build-firefox`。类型检查：`pnpm typecheck --noEmit`。测试：`pnpm exec vitest run`。
 
-组件与光学单元测试位于 `src/tests/`：除覆盖浏览器选路、双路径切换、缓存停用与卸载、降低强度、禁用效果、减少透明度及设置入口约束的 `liquidGlassModes.spec.ts` 外，还包括 `liquidGlassOptics.spec.ts`（变体预设、距离场与剖面数学、量化与对称编码）、`useGlassSpring.spec.ts`（无空转弹簧收敛与减少动态吸附）以及 `glassLens.spec.ts`（位移／光照贴图与 LRU 缓存）。这些测试使用模拟场景和 JSDOM，不替代真实浏览器的折射像素和滚动合成验证。当前液态玻璃重构的完整构建、全量单测、类型检查及 Chromium / Firefox 实机视觉回归需在各界面模块合并完成后统一执行。
+组件与光学单元测试位于 `src/tests/`：除覆盖浏览器选路、双路径切换、缓存停用与卸载、降低强度、禁用效果、减少透明度及设置入口约束的 `liquidGlassModes.spec.ts` 外，还包括 `liquidGlassOptics.spec.ts`（变体预设、距离场与剖面数学、量化与对称编码）、`useGlassSpring.spec.ts`（无空转弹簧收敛与减少动态吸附）以及 `glassLens.spec.ts`（位移／光照贴图与 LRU 缓存）。这些测试使用模拟场景和 JSDOM，不替代真实浏览器的折射像素和滚动合成验证。Liquid Glass v2 上层界面与交互控件改动后的完整构建、全量单测、类型检查及实机视觉回归待各并发切片合流后统一验证。
 
 以下为 PR #2 合并时的历史验证记录，并非本次清理后重新执行的结果。当时 10 个测试文件共 32 项测试通过，Firefox 与 Chromium 生产构建、类型检查和修改文件 ESLint 通过；其中两个 WebGL 专用测试文件共 5 项测试已随实现移除。完整 WebGL 浏览器验证见 PR #2。
 

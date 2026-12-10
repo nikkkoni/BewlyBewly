@@ -27,8 +27,8 @@ const {
   moving: tabLensMoving,
   update: updateTabLens,
 } = useSlidingGlassLens(tabsTrackRef, '.tab-activated', {
-  maxStretchX: 0.1,
-  maxStretchY: 0.12,
+  maxStretchX: 0.16,
+  maxStretchY: 0.24,
 })
 
 const {
@@ -37,8 +37,8 @@ const {
   moving: gridLensMoving,
   update: updateGridLens,
 } = useSlidingGlassLens(gridSwitcherTrackRef, '.grid-layout-item-activated', {
-  maxStretchX: 0.1,
-  maxStretchY: 0.12,
+  maxStretchX: 0.16,
+  maxStretchY: 0.24,
 })
 
 function syncTabLens(immediate = false) {
@@ -292,7 +292,7 @@ function toggleTabContentLoading(loading: boolean) {
                 flex="~ gap-2 items-center shrink-0" relative
                 @click="handleChangeTab(tab)"
               >
-                <span class="text-center">{{ $t(tab.i18nKey) }}</span>
+                <span class="home-tab-label text-center">{{ $t(tab.i18nKey) }}</span>
 
                 <Transition name="fade">
                   <div
@@ -340,7 +340,7 @@ function toggleTabContentLoading(loading: boolean) {
               cursor-pointer
               @click="gridLayout.home = icon.value"
             >
-              <div :class="gridLayout.home === icon.value ? icon.iconActivated : icon.icon" text-base />
+              <div class="grid-layout-icon" :class="gridLayout.home === icon.value ? icon.iconActivated : icon.icon" text-base />
             </div>
           </div>
         </div>
@@ -424,21 +424,55 @@ function toggleTabContentLoading(loading: boolean) {
   min-width: 100%;
 }
 
+@mixin jewel-tab-lens {
+  background-color: color-mix(in srgb, var(--bew-theme-color) 66%, transparent);
+  background-image: radial-gradient(
+      ellipse 84% 56% at var(--lens-light-x, 26%) var(--lens-light-y, 12%),
+      rgb(255 255 255 / 56%) 0%,
+      rgb(220 248 255 / 18%) 46%,
+      transparent 76%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 44%) 0%,
+      rgb(224 248 255 / 12%) 34%,
+      transparent 64%,
+      rgb(0 0 0 / 16%) 100%
+    );
+  border: 1px solid rgb(255 255 255 / 40%);
+  box-shadow:
+    inset 0 1.25px 0.75px rgb(255 255 255 / 80%),
+    inset 0 2px 6px -2px rgb(220 248 255 / 44%),
+    inset 0 -1.5px 2.5px rgb(0 0 0 / 28%),
+    inset 0 0 0 1.25px rgb(10 18 34 / 22%),
+    0 6px 18px -6px color-mix(in srgb, var(--bew-theme-color) 58%, transparent);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops));
+    pointer-events: none;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+}
+
 .home-tab-lens.bew-glass-lens-indicator.bew-glass-control--tinted {
+  @include jewel-tab-lens;
   position: absolute;
   top: 0;
   left: 0;
   z-index: 0;
   box-sizing: border-box;
-  background-color: var(--bew-theme-color);
-  background-image: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 32%) 0%,
-    rgb(255 255 255 / 8%) 42%,
-    rgb(0 0 0 / 10%) 100%
-  );
-  border: 1px solid rgb(255 255 255 / 28%);
-  box-shadow: var(--bew-glass-control-edge-tinted);
 
   &.is-moving {
     will-change: transform, width, height;
@@ -451,9 +485,27 @@ function toggleTabContentLoading(loading: boolean) {
   z-index: 1;
   box-sizing: border-box;
   border: 1px solid transparent;
+  text-shadow: var(--bew-glass-text-shadow);
   transition:
     color var(--bew-glass-tempo-out) var(--bew-glass-ease),
-    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+    background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    text-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease);
+
+  .home-tab-label,
+  .grid-layout-icon {
+    display: inline-block;
+    transition: transform var(--bew-glass-tempo-out) var(--bew-glass-spring-ease);
+  }
+
+  &:hover .home-tab-label,
+  &:hover .grid-layout-icon {
+    transform: scale(1.04);
+  }
+
+  &:active .home-tab-label,
+  &:active .grid-layout-icon {
+    transform: scale(0.95);
+  }
 }
 
 .home-tab-btn:not(.tab-activated):hover,
@@ -466,11 +518,52 @@ function toggleTabContentLoading(loading: boolean) {
 .grid-layout-item-activated {
   color: #fff;
   background-color: transparent;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 34%),
+    0 0 10px rgb(255 255 255 / 26%);
 }
 
 .tab-activated-fallback.bew-glass-control--tinted {
-  background-color: var(--bew-theme-color);
-  border-color: rgb(255 255 255 / 28%);
+  @include jewel-tab-lens;
   color: #fff;
+}
+
+:host(.disable-frosted-glass),
+:root.disable-frosted-glass {
+  .home-tab-lens.bew-glass-lens-indicator.bew-glass-control--tinted,
+  .tab-activated-fallback.bew-glass-control--tinted {
+    background-color: var(--bew-theme-color);
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .tab-activated,
+  .grid-layout-item-activated {
+    text-shadow: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .home-tab-lens.bew-glass-lens-indicator.bew-glass-control--tinted,
+  .tab-activated-fallback.bew-glass-control--tinted {
+    background-color: var(--bew-theme-color);
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .tab-activated,
+  .grid-layout-item-activated {
+    text-shadow: none;
+  }
 }
 </style>

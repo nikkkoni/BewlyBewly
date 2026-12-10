@@ -42,9 +42,11 @@ const tooltipRef = ref(null)
   .b-tooltip {
     --uno: "absolute px-2.5 lh-2em rounded-full pointer-events-none text-sm whitespace-nowrap";
     opacity: 0;
+    scale: 0.95;
     visibility: hidden;
     transition:
       opacity var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      scale var(--bew-glass-tempo-out) var(--bew-glass-ease),
       visibility 0s linear var(--bew-glass-tempo-out);
 
     &--placement-right {
@@ -73,6 +75,7 @@ const tooltipRef = ref(null)
 
     &--type-default {
       color: var(--bew-text-1);
+      text-shadow: var(--bew-glass-text-shadow);
     }
 
     &--type-dark {
@@ -111,15 +114,21 @@ const tooltipRef = ref(null)
   &:hover .b-tooltip,
   &:has(:focus-visible) .b-tooltip {
     opacity: 1;
+    scale: 1;
     visibility: visible;
     transition:
       opacity var(--bew-glass-tempo-in) var(--bew-glass-ease),
+      scale var(--bew-glass-tempo-in) var(--bew-glass-spring-ease),
       visibility 0s;
   }
 }
 
 :host(.disable-frosted-glass) .b-tooltip-wrapper .b-tooltip,
 :root.disable-frosted-glass .b-tooltip-wrapper .b-tooltip {
+  &--type-default {
+    text-shadow: none;
+  }
+
   &--type-dark {
     background-color: rgb(24 24 28 / 92%);
   }
@@ -141,6 +150,10 @@ const tooltipRef = ref(null)
 
 @media (prefers-reduced-transparency: reduce) {
   .b-tooltip-wrapper .b-tooltip {
+    &--type-default {
+      text-shadow: none;
+    }
+
     &--type-dark {
       background-color: rgb(24 24 28 / 94%);
     }
@@ -152,6 +165,12 @@ const tooltipRef = ref(null)
         display: none;
       }
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b-tooltip-wrapper .b-tooltip {
+    scale: 1;
   }
 }
 </style>

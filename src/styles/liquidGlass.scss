@@ -296,13 +296,18 @@
 
 // Keep content readable when translucency is unavailable or unwanted.
 @mixin opaque-controls {
-  .bewly-wrapper .bew-glass-control--refracting {
+  :host .bewly-wrapper .bew-glass-control--refracting,
+  :root .bewly-wrapper .bew-glass-control--refracting,
+  :host(.dark) .bewly-wrapper .bew-glass-control--refracting,
+  :root.dark .bewly-wrapper .bew-glass-control--refracting {
     background-color: var(--bew-glass-control);
     border-color: var(--bew-border-color);
     box-shadow: none;
 
     &.bew-glass-control--tinted {
       --bew-lens-tint: var(--bew-glass-tint-color, var(--bew-theme-color));
+      --bew-lens-solid-fill: var(--bew-glass-tint-color, var(--bew-theme-color));
+      --bew-lens-solid-border: transparent;
       background-color: var(--bew-glass-tint-color, var(--bew-theme-color));
       background-image: none;
       border-color: transparent;
@@ -324,8 +329,6 @@
   :root.dark.reduce-frosted-glass-blur:not(.disable-frosted-glass) {
     @include opaque-tokens;
   }
-
-  @include opaque-controls;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -587,6 +590,8 @@
 
     &.bew-glass-control--tinted {
       --bew-lens-tint: var(--bew-glass-tint-color, var(--bew-theme-color));
+      --bew-lens-solid-fill: var(--bew-glass-tint-color, var(--bew-theme-color));
+      --bew-lens-solid-border: transparent;
       background-color: var(--bew-glass-tint-color, var(--bew-theme-color));
       background-image: none;
       border-color: transparent;
@@ -601,6 +606,15 @@
       display: none;
     }
   }
+}
+
+// Placed after base/dark .bew-glass-control--refracting rules so opaque fallback always wins.
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @include opaque-controls;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  @include opaque-controls;
 }
 
 .bewly-wrapper :is(button, a, input, [tabindex]):focus-visible {

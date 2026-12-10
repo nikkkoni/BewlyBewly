@@ -3,6 +3,8 @@ import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useSlidingGlassLens } from '~/composables/useGlassSpring'
+import { settings } from '~/logic'
 import { Type as ThreePointV2Type } from '~/models/video/appForYou'
 import { openLinkToNewTab } from '~/utils/main'
 import { openLinkInBackground } from '~/utils/tabs'
@@ -31,7 +33,15 @@ const { t } = useI18n()
 const showContextMenu = ref<boolean>(false)
 const showDislikeDialog = ref<boolean>(false)
 const showPipWindow = ref<boolean>(false)
+const menuListRef = ref<HTMLElement | null>(null)
 const { openIframeDrawer } = useBewlyApp()
+const { style: hoverLensStyle } = useSlidingGlassLens(menuListRef, '', {
+  followHover: true,
+  itemSelector: '.context-menu-item',
+  hideWhenIdle: true,
+  maxStretchX: 0.1,
+  maxStretchY: 0.24,
+})
 
 enum VideoOption {
   OpenInNewTab,
@@ -166,15 +176,36 @@ function handleRemoved(selectedOpt?: { dislikeReasonId: number }) {
 <template>
   <div>
     <!-- more popup -->
-    <div v-if="showContextMenu">
+    <Transition name="context-menu-pop" appear>
       <div
-        class="bew-glass-surface"
+        v-if="showContextMenu"
+        class="context-menu-panel bew-glass-surface bew-refracting-popup"
+        border="!0"
         :style="contextMenuStyles"
         p-1.5 rounded="$bew-radius"
         min-w-200px m="t-4 l-[calc(-200px+1rem)]"
         z-10
       >
-        <ul flex="~ col gap-1">
+        <LiquidGlass
+          class="popup-material"
+          variant="popover"
+          :disabled="settings.disableFrostedGlass"
+          :reduced="settings.reduceFrostedGlassBlur"
+        />
+        <ul
+          ref="menuListRef"
+          class="context-menu-list"
+          :class="{ 'is-solid': settings.disableFrostedGlass }"
+          pos="relative"
+          z="1"
+          flex="~ col gap-1"
+        >
+          <span
+            v-if="!settings.disableFrostedGlass"
+            aria-hidden="true"
+            class="bew-glass-hover-lens"
+            :style="hoverLensStyle"
+          />
           <template v-if="getVideoType() === 'appRcmd'">
             <template v-for="option in video.threePointV2" :key="option.type">
               <li
@@ -216,7 +247,7 @@ function handleRemoved(selectedOpt?: { dislikeReasonId: number }) {
           </template>
         </ul>
       </div>
-    </div>
+    </Transition>
 
     <!-- mask -->
     <div
@@ -242,12 +273,67 @@ function handleRemoved(selectedOpt?: { dislikeReasonId: number }) {
 </template>
 
 <style lang="scss" scoped>
+.context-menu-panel {
+  transform-origin: top right;
+}
+
+.context-menu-pop-enter-active {
+  transition:
+    scale var(--bew-glass-tempo-in) var(--bew-glass-spring-ease),
+    translate var(--bew-glass-tempo-in) var(--bew-glass-spring-ease),
+    opacity var(--bew-glass-tempo-in) var(--bew-glass-ease);
+}
+
+.context-menu-pop-leave-active {
+  pointer-events: none;
+  transition:
+    scale var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    translate var(--bew-glass-tempo-out) var(--bew-glass-ease),
+    opacity var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+.context-menu-pop-enter-from,
+.context-menu-pop-leave-to {
+  opacity: 0;
+  scale: 0.94;
+  translate: 0 -4px;
+}
+
+.context-menu-list {
+  text-shadow: var(--bew-glass-text-shadow);
+
+  &.is-solid .context-menu-item:hover {
+    background-color: var(--bew-fill-2);
+  }
+}
+
 .context-menu-item {
-  --uno: "hover:bg-$bew-fill-2 text-sm px-2.5 py-1.75 rounded-[calc(var(--bew-radius)-6px)] cursor-pointer";
+  --uno: "relative z-1 text-sm px-2.5 py-1.75 rounded-[calc(var(--bew-radius)-6px)] cursor-pointer";
   --uno: "flex items-center";
   transition:
     background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
     color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+}
+
+:host(.disable-frosted-glass),
+:root.disable-frosted-glass {
+  .bew-glass-hover-lens {
+    display: none;
+  }
+
+  .context-menu-item:hover {
+    background-color: var(--bew-fill-2);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .bew-glass-hover-lens {
+    display: none;
+  }
+
+  .context-menu-item:hover {
+    background-color: var(--bew-fill-2);
+  }
 }
 
 .item-icon {

@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
+import { useSlidingGlassLens } from '~/composables/useGlassSpring'
+import { settings } from '~/logic'
+
 const { t } = useI18n()
+const listRef = ref<HTMLElement | null>(null)
+const { style: hoverLensStyle } = useSlidingGlassLens(listRef, '', {
+  followHover: true,
+  itemSelector: '.channel-link',
+  hideWhenIdle: true,
+  maxStretchX: 0.1,
+  maxStretchY: 0.24,
+})
 
 const genres = computed(() => [
   { name: t('topbar.logo_dropdown.anime'), icon: '#channel-anime', href: 'https://www.bilibili.com/anime' },
@@ -49,82 +60,117 @@ const otherLinks = computed(() => [
 </script>
 
 <template>
-  <OverlayScrollbarsComponent
-    element="div" defer
-    :options="{
-      x: 'hidden',
-      y: 'scroll',
-    }"
-    class="bew-glass-surface"
+  <div
+    class="bew-glass-surface bew-refracting-popup"
+    border="!0"
     h="[calc(100vh-100px)]" max-h="445px"
     w="[calc(100vw-100px)]" max-w="fit"
     rounded="$bew-radius"
   >
-    <div
-      flex="~ gap-1"
-      p="4" w-inherit
+    <LiquidGlass
+      class="popup-material"
+      variant="popover"
+      :disabled="settings.disableFrostedGlass"
+      :reduced="settings.reduceFrostedGlassBlur"
+    />
+    <OverlayScrollbarsComponent
+      element="div" defer
+      :options="{
+        x: 'hidden',
+        y: 'scroll',
+      }"
+      pos="relative"
+      z="1"
+      h-full
+      w-full
+      rounded="inherit"
     >
-      <ul
-        v-for="(item, index) in [0, 10, 20, 30]"
-        :key="index"
-        class="link-list"
+      <div
+        ref="listRef"
+        class="channels-grid"
+        :class="{ 'is-solid': settings.disableFrostedGlass }"
+        pos="relative"
+        flex="~ gap-1"
+        p="4" w-fit
       >
-        <li
-          v-for="genre in genres.slice(item, item + 10)"
-          :key="genre.name"
-          class="link-item"
+        <span
+          v-if="!settings.disableFrostedGlass"
+          aria-hidden="true"
+          class="bew-glass-hover-lens"
+          :style="hoverLensStyle"
+        />
+        <ul
+          v-for="(item, index) in [0, 10, 20, 30]"
+          :key="index"
+          class="link-list"
         >
-          <ALink
-            :href="genre.href"
-            type="topBar"
+          <li
+            v-for="genre in genres.slice(item, item + 10)"
+            :key="genre.name"
+            class="link-item"
           >
-            <svg aria-hidden="true" class="svg-icon">
-              <use :xlink:href="genre.icon" />
-            </svg>
-            <span>{{ genre.name }}</span>
-          </ALink>
-        </li>
-      </ul>
-      <ul
-        v-for="(item, index) in [0]"
-        :key="index"
-        class="link-list"
-      >
-        <li
-          v-for="otherLink in otherLinks.slice(item, item + 10)"
-          :key="otherLink.name"
-          class="link-item group"
-        >
-          <ALink
-            :href="otherLink.href"
-            type="topBar"
-          >
-            <div v-if="otherLink.icon.startsWith('#')" class="icon">
-              <svg
-                aria-hidden="true"
-              >
-                <use :xlink:href="otherLink.icon" />
-              </svg>
-            </div>
-
-            <div
-              v-else
-              class="icon"
+            <ALink
+              class="channel-link"
+              :href="genre.href"
+              type="topBar"
             >
-              <i
-                :class="otherLink.icon"
-                :style="{ color: otherLink.color }"
-              />
-            </div>
-            <span>{{ otherLink.name }}</span>
-          </ALink>
-        </li>
-      </ul>
-    </div>
-  </OverlayScrollbarsComponent>
+              <svg aria-hidden="true" class="svg-icon">
+                <use :xlink:href="genre.icon" />
+              </svg>
+              <span>{{ genre.name }}</span>
+            </ALink>
+          </li>
+        </ul>
+        <ul
+          v-for="(item, index) in [0]"
+          :key="index"
+          class="link-list"
+        >
+          <li
+            v-for="otherLink in otherLinks.slice(item, item + 10)"
+            :key="otherLink.name"
+            class="link-item group"
+          >
+            <ALink
+              class="channel-link"
+              :href="otherLink.href"
+              type="topBar"
+            >
+              <div v-if="otherLink.icon.startsWith('#')" class="icon">
+                <svg
+                  aria-hidden="true"
+                >
+                  <use :xlink:href="otherLink.icon" />
+                </svg>
+              </div>
+
+              <div
+                v-else
+                class="icon"
+              >
+                <i
+                  :class="otherLink.icon"
+                  :style="{ color: otherLink.color }"
+                />
+              </div>
+              <span>{{ otherLink.name }}</span>
+            </ALink>
+          </li>
+        </ul>
+      </div>
+    </OverlayScrollbarsComponent>
+  </div>
 </template>
 
 <style lang="scss" scoped>
+.channels-grid {
+  text-shadow: var(--bew-glass-text-shadow);
+
+  &.is-solid .link-item a:hover {
+    background-color: var(--bew-fill-2);
+  }
+}
+
 .link-list {
   // --uno: "last-of-type:p-4 last-of-type:bg-$bew-fill-1 last-of-type:h-fit last-of-type:m--4";
   // --uno: "last-of-type:ml-2";
@@ -134,12 +180,31 @@ const otherLinks = computed(() => [
   --uno: "mb-1 last-of-type:mb-0 text-sm";
 
   a {
-    --uno: "flex items-center text-nowrap min-w-160px h-38px p-2 pr-3 rounded-10px";
-    --uno: "hover:bg-$bew-fill-2 hover:shadow-[var(--bew-shadow-edge-glow-1)]";
+    --uno: "relative z-1 flex items-center text-nowrap min-w-160px h-38px p-2 pr-3 rounded-10px";
     transition:
       background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
-      box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
       color var(--bew-glass-tempo-out) var(--bew-glass-ease);
+  }
+}
+
+:host(.disable-frosted-glass),
+:root.disable-frosted-glass {
+  .bew-glass-hover-lens {
+    display: none;
+  }
+
+  .link-item a:hover {
+    background-color: var(--bew-fill-2);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .bew-glass-hover-lens {
+    display: none;
+  }
+
+  .link-item a:hover {
+    background-color: var(--bew-fill-2);
   }
 }
 

@@ -115,7 +115,7 @@ function handleClick(event: MouseEvent, item: { name: string, url: string, unrea
       </div>
       <!-- Use visibility to control the number of notifications to prevent width changes as soon as there is a number -->
       <div
-        :style="{ visibility: item.unreadCount > 0 ? 'visible' : 'hidden' }"
+        :style="{ visibility: item.unreadCount > 0 ? 'visible' : 'hidden', textShadow: 'none' }"
         bg="$bew-theme-color"
         rounded="$bew-radius"
         text="white xs leading-none center"
@@ -132,6 +132,7 @@ function handleClick(event: MouseEvent, item: { name: string, url: string, unrea
 
 <style lang="scss" scoped>
 .popup-row {
+  text-shadow: var(--bew-glass-text-shadow);
   transition:
     background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
     box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),

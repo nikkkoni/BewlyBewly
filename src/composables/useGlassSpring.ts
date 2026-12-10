@@ -759,7 +759,7 @@ export function useSlidingGlassLens(
 ) {
   const maxStretchX = options.maxStretchX ?? 0.14
   const maxStretchY = options.maxStretchY ?? 0.24
-  const padding = options.padding ?? 0
+  const explicitPadding = options.padding
   const followHover = options.followHover ?? false
   const hoverSelector = options.itemSelector || activeSelector
   const hideWhenIdle = options.hideWhenIdle ?? false
@@ -802,10 +802,27 @@ export function useSlidingGlassLens(
     lastTime = 0
   }
 
+  function resolvePadding(container: HTMLElement | null | undefined) {
+    if (explicitPadding !== undefined)
+      return { left: explicitPadding, right: explicitPadding, top: explicitPadding, bottom: explicitPadding }
+    if (!container || typeof getComputedStyle !== 'function')
+      return { left: 0, right: 0, top: 0, bottom: 0 }
+    const css = getComputedStyle(container)
+    return {
+      left: Number.parseFloat(css.paddingLeft) || 0,
+      right: Number.parseFloat(css.paddingRight) || 0,
+      top: Number.parseFloat(css.paddingTop) || 0,
+      bottom: Number.parseFloat(css.paddingBottom) || 0,
+    }
+  }
+
   function publish(withStretch: boolean) {
     const container = containerRef.value
-    const maxW = container ? Math.max(0, container.clientWidth - padding * 2) : wState.value
-    const maxH = container ? Math.max(0, container.clientHeight - padding * 2) : hState.value
+    const pad = resolvePadding(container)
+    const extentW = container ? Math.max(container.clientWidth, container.scrollWidth) : wState.value
+    const extentH = container ? Math.max(container.clientHeight, container.scrollHeight) : hState.value
+    const maxW = container ? Math.max(0, extentW - pad.left - pad.right) : wState.value
+    const maxH = container ? Math.max(0, extentH - pad.top - pad.bottom) : hState.value
     let stretchX = 0
     let stretchY = 0
     if (withStretch) {
@@ -820,8 +837,8 @@ export function useSlidingGlassLens(
     const height = clamp(hState.value * (1 + stretchY), 0, maxH || hState.value)
     const cx = xState.value + wState.value / 2
     const cy = yState.value + hState.value / 2
-    const x = container ? clamp(cx - width / 2, padding, Math.max(padding, container.clientWidth - padding - width)) : cx - width / 2
-    const y = container ? clamp(cy - height / 2, padding, Math.max(padding, container.clientHeight - padding - height)) : cy - height / 2
+    const x = container ? clamp(cx - width / 2, pad.left, Math.max(pad.left, extentW - pad.right - width)) : cx - width / 2
+    const y = container ? clamp(cy - height / 2, pad.top, Math.max(pad.top, extentH - pad.bottom - height)) : cy - height / 2
     box.value = { x, y, width, height }
   }
 

@@ -2,6 +2,7 @@
 import DOMPurify from 'dompurify'
 import { useI18n } from 'vue-i18n'
 
+import { settings } from '~/logic'
 import api from '~/utils/api'
 import { revokeAccessKey } from '~/utils/authProvider'
 import { numFormatter } from '~/utils/dataFormatter'
@@ -118,185 +119,201 @@ function getLvIcon(level: number, isSigma: boolean = false): string {
 
 <template>
   <div
-    class="bew-glass-surface"
-    p-4 rounded="$bew-radius" w-300px z--1
+    class="bew-glass-surface bew-refracting-popup"
+    border="!0"
+    rounded="$bew-radius" w-300px max-h="[calc(100vh-100px)]"
+    flex="~ col" z--1
   >
+    <LiquidGlass
+      class="popup-material"
+      variant="popover"
+      :disabled="settings.disableFrostedGlass"
+      :reduced="settings.reduceFrostedGlassBlur"
+    />
     <div
-      text="xl" flex="~ items-center justify-center"
-      mt-8 font-medium
+      class="popup-scroll" pos="relative" z="1" min-h-0 flex-1
+      rounded="inherit" overflow-y-auto p-4
     >
-      {{ userInfo.uname ? userInfo.uname : '-' }}
-    </div>
-    <div
-      text="xs $bew-text-2"
-      flex="~ items-center justify-center"
-      m="t-1 b-2"
-    >
-      <a
-        class="group mr-4"
-        href="https://account.bilibili.com/account/coin"
-        :target="isHomePage() ? '_blank' : '_self'"
-      >{{ $t('topbar.user_dropdown.money') + (userInfo.money ?? '-') }}</a>
-      <a
-        class="group"
-        href="https://pay.bilibili.com/pay-v2-web/bcoin_index"
-        :target="isHomePage() ? '_blank' : '_self'"
-      >{{
-        $t('topbar.user_dropdown.b_coins') + (userInfo.wallet?.bcoin_balance ?? '-')
-      }}</a>
-    </div>
+      <div
+        text="xl" flex="~ items-center justify-center"
+        mt-8 font-medium
+      >
+        {{ userInfo.uname ? userInfo.uname : '-' }}
+      </div>
+      <div
+        text="xs $bew-text-2"
+        flex="~ items-center justify-center"
+        m="t-1 b-2"
+      >
+        <a
+          class="group mr-4"
+          href="https://account.bilibili.com/account/coin"
+          :target="isHomePage() ? '_blank' : '_self'"
+        >{{ $t('topbar.user_dropdown.money') + (userInfo.money ?? '-') }}</a>
+        <a
+          class="group"
+          href="https://pay.bilibili.com/pay-v2-web/bcoin_index"
+          :target="isHomePage() ? '_blank' : '_self'"
+        >{{
+          $t('topbar.user_dropdown.b_coins') + (userInfo.wallet?.bcoin_balance ?? '-')
+        }}</a>
+      </div>
 
-    <a
-      href="//account.bilibili.com/account/record?type=exp"
-      target="_blank"
-      block mb-2 w-full
-      flex="~ col justify-center items-center"
-    >
-      <template v-if="userInfo?.level_info?.current_level < 6">
-        <div
-          flex="~ items-center justify-center gap-2"
-          w-full
-        >
+      <a
+        href="//account.bilibili.com/account/record?type=exp"
+        target="_blank"
+        block mb-2 w-full
+        flex="~ col justify-center items-center"
+      >
+        <template v-if="userInfo?.level_info?.current_level < 6">
           <div
-            flex="~ items-center"
-            class="level"
-            v-html="DOMPurify.sanitize(getLvIcon(userInfo.level_info.current_level))"
-          />
-          <div relative w="full" h="2px" bg="$bew-fill-3">
+            flex="~ items-center justify-center gap-2"
+            w-full
+          >
             <div
-              pos="absolute top-0 left-0" h-2px
-              h="2px"
-              rounded="2px"
-              bg="$bew-warning-color"
-              :style="{ width: levelProgressBarWidth }"
+              flex="~ items-center"
+              class="level"
+              v-html="DOMPurify.sanitize(getLvIcon(userInfo.level_info.current_level))"
+            />
+            <div relative w="full" h="2px" bg="$bew-fill-3">
+              <div
+                pos="absolute top-0 left-0" h-2px
+                h="2px"
+                rounded="2px"
+                bg="$bew-warning-color"
+                :style="{ width: levelProgressBarWidth }"
+              />
+            </div>
+            <div
+              class="level level-next"
+              flex="~ items-center"
+              v-html="DOMPurify.sanitize(getLvIcon(userInfo.level_info.current_level + 1))"
             />
           </div>
+          <div w-full text="xs $bew-text-3">
+            <!-- Current XP: 103; need 500 more for LV2. -->
+            {{
+              $t('topbar.user_dropdown.exp_desc', {
+                current_exp: userInfo.level_info.current_exp,
+                level: userInfo.level_info.current_level + 1,
+                need_exp: userInfo.level_info.next_exp - userInfo.level_info.current_exp || 0,
+              })
+            }}
+          </div>
+        </template>
+        <template v-else>
           <div
-            class="level level-next"
+            :style="{ width: userInfo?.is_senior_member ? '36px' : '28px' }"
+            h-20px
             flex="~ items-center"
-            v-html="DOMPurify.sanitize(getLvIcon(userInfo.level_info.current_level + 1))"
+            v-html="DOMPurify.sanitize(getLvIcon(userInfo?.level_info?.current_level, userInfo?.is_senior_member))"
           />
-        </div>
-        <div w-full text="xs $bew-text-3">
-          <!-- Current XP: 103; need 500 more for LV2. -->
-          {{
-            $t('topbar.user_dropdown.exp_desc', {
-              current_exp: userInfo.level_info.current_exp,
-              level: userInfo.level_info.current_level + 1,
-              need_exp: userInfo.level_info.next_exp - userInfo.level_info.current_exp || 0,
-            })
-          }}
-        </div>
-      </template>
-      <template v-else>
-        <div
-          :style="{ width: userInfo?.is_senior_member ? '36px' : '28px' }"
-          h-20px
-          flex="~ items-center"
-          v-html="DOMPurify.sanitize(getLvIcon(userInfo?.level_info?.current_level, userInfo?.is_senior_member))"
-        />
-      </template>
-    </a>
-
-    <div grid="~ cols-3 gap-2" mb-2>
-      <ALink
-        class="channel-info-item"
-        :href="`https://space.bilibili.com/${mid}/fans/follow`"
-        :title="`${userStat.following}`"
-        type="topBar"
-      >
-        <div class="num">
-          {{ userStat.following ? numFormatter(userStat.following) : '0' }}
-        </div>
-        <div>{{ $t('topbar.user_dropdown.following') }}</div>
-      </ALink>
-      <ALink
-        class="channel-info-item"
-        :href="`https://space.bilibili.com/${mid}/fans/fans`"
-        :title="`${userStat.follower}`"
-        type="topBar"
-      >
-        <div class="num">
-          {{ userStat.follower ? numFormatter(userStat.follower) : '0' }}
-        </div>
-        <div>{{ $t('topbar.user_dropdown.followers') }}</div>
-      </ALink>
-      <ALink
-        class="channel-info-item"
-        :href="`https://space.bilibili.com/${mid}/dynamic`"
-        :title="`${userStat.dynamic_count}`"
-        type="topBar"
-      >
-        <div class="num">
-          {{
-            userStat.dynamic_count ? numFormatter(userStat.dynamic_count) : '0'
-          }}
-        </div>
-        <div>{{ $t('topbar.user_dropdown.posts') }}</div>
-      </ALink>
-    </div>
-
-    <div
-      class="bew-glass-surface--subtle"
-      flex="~ justify-between col gap-1"
-      mb-2 p-2 rounded="$bew-radius"
-    >
-      <a
-        v-for="item in otherLinks.filter((_, index) => index <= 1)"
-        :key="item.url"
-        class="menu-row group"
-        :href="item.url"
-        target="_blank"
-        p="x-3.5 y-2" flex="~ items-center justify-between"
-        rounded="10px"
-        bg="hover:$bew-fill-2"
-      >
-        <div flex="~ items-center gap-2">
-          <div :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
-          {{ item.name }}
-        </div>
-        <div i-mingcute:arrow-right-line />
+        </template>
       </a>
-    </div>
 
-    <div
-      class="bew-glass-surface--subtle"
-      flex="~ justify-between col gap-1"
-      p-2 rounded="$bew-radius"
-    >
-      <a
-        v-for="item in otherLinks.filter((_, index) => index > 1)"
-        :key="item.url"
-        class="menu-row group"
-        :href="item.url"
-        target="_blank"
-        p="x-3.5 y-2" flex="~ items-center justify-between"
-        rounded="10px"
-        hover:bg="$bew-fill-2"
-      >
-        <div flex="~ items-center gap-2">
-          <div :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
-          {{ item.name }}
-        </div>
-        <div i-mingcute:arrow-right-line />
-      </a>
+      <div grid="~ cols-3 gap-2" mb-2>
+        <ALink
+          class="channel-info-item"
+          :href="`https://space.bilibili.com/${mid}/fans/follow`"
+          :title="`${userStat.following}`"
+          type="topBar"
+        >
+          <div class="num">
+            {{ userStat.following ? numFormatter(userStat.following) : '0' }}
+          </div>
+          <div>{{ $t('topbar.user_dropdown.following') }}</div>
+        </ALink>
+        <ALink
+          class="channel-info-item"
+          :href="`https://space.bilibili.com/${mid}/fans/fans`"
+          :title="`${userStat.follower}`"
+          type="topBar"
+        >
+          <div class="num">
+            {{ userStat.follower ? numFormatter(userStat.follower) : '0' }}
+          </div>
+          <div>{{ $t('topbar.user_dropdown.followers') }}</div>
+        </ALink>
+        <ALink
+          class="channel-info-item"
+          :href="`https://space.bilibili.com/${mid}/dynamic`"
+          :title="`${userStat.dynamic_count}`"
+          type="topBar"
+        >
+          <div class="num">
+            {{
+              userStat.dynamic_count ? numFormatter(userStat.dynamic_count) : '0'
+            }}
+          </div>
+          <div>{{ $t('topbar.user_dropdown.posts') }}</div>
+        </ALink>
+      </div>
+
       <div
-        class="menu-row"
-        text="$bew-error-color"
-        p="x-3.5 y-2" flex="~ items-center"
-        rounded="10px"
-        cursor-pointer
-        hover:bg="$bew-error-10"
-        @click="logout()"
+        class="bew-glass-surface--subtle"
+        flex="~ justify-between col gap-1"
+        mb-2 p-2 rounded="$bew-radius"
       >
-        <div i-solar:logout-2-bold-duotone text="$bew-error-60" mr-2 />
-        {{ $t('topbar.user_dropdown.log_out') }}
+        <a
+          v-for="item in otherLinks.filter((_, index) => index <= 1)"
+          :key="item.url"
+          class="menu-row group"
+          :href="item.url"
+          target="_blank"
+          p="x-3.5 y-2" flex="~ items-center justify-between"
+          rounded="10px"
+          bg="hover:$bew-fill-2"
+        >
+          <div flex="~ items-center gap-2">
+            <div :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
+            {{ item.name }}
+          </div>
+          <div i-mingcute:arrow-right-line />
+        </a>
+      </div>
+
+      <div
+        class="bew-glass-surface--subtle"
+        flex="~ justify-between col gap-1"
+        p-2 rounded="$bew-radius"
+      >
+        <a
+          v-for="item in otherLinks.filter((_, index) => index > 1)"
+          :key="item.url"
+          class="menu-row group"
+          :href="item.url"
+          target="_blank"
+          p="x-3.5 y-2" flex="~ items-center justify-between"
+          rounded="10px"
+          hover:bg="$bew-fill-2"
+        >
+          <div flex="~ items-center gap-2">
+            <div :class="item.icon" text="$bew-text-2 group-hover:$bew-text-1" transition-colors duration-200 />
+            {{ item.name }}
+          </div>
+          <div i-mingcute:arrow-right-line />
+        </a>
+        <div
+          class="menu-row"
+          text="$bew-error-color"
+          p="x-3.5 y-2" flex="~ items-center"
+          rounded="10px"
+          cursor-pointer
+          hover:bg="$bew-error-10"
+          @click="logout()"
+        >
+          <div i-solar:logout-2-bold-duotone text="$bew-error-60" mr-2 />
+          {{ $t('topbar.user_dropdown.log_out') }}
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
+.popup-scroll {
+  text-shadow: var(--bew-glass-text-shadow);
+}
 .level :deep(svg) {
   --uno: "w-25px h-16px";
 }

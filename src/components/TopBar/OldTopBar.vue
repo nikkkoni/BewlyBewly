@@ -890,15 +890,30 @@ defineExpose({
   transform: translateY(-100%);
 }
 
-// Use ::before for the hover bridge so .bew-glass-surface::after stays unobstructed.
+// Keep ::before unobstructed on non-refracting .bew-glass-surface (which hosts its backdrop-filter on ::before).
+// On plain or .bew-refracting-popup overlays (backed by a child <LiquidGlass>), paint only an invisible 30px top hover bridge.
 .bew-popover {
   --uno: "absolute top-60px left-1/2";
   --uno: "transform -translate-x-1/2";
   --uno: "overflow-visible";
-  --uno: "before:content-empty";
-  --uno: "before:opacity-100 before:w-full before:h-100px";
-  --uno: "before:absolute before:top--30px before:left-1/2 before:-z-1";
-  --uno: "before:transform before:-translate-x-1/2";
+
+  &:not(.bew-glass-surface),
+  &.bew-refracting-popup {
+    &::before {
+      content: "";
+      display: block;
+      position: absolute;
+      top: -30px;
+      left: 50%;
+      width: 100%;
+      height: 30px;
+      z-index: -1;
+      transform: translateX(-50%);
+      background: transparent;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
 }
 
 .logo.activated {

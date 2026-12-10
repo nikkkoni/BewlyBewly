@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
 import { useDark } from '~/composables/useDark'
 import { useDelayedHover } from '~/composables/useDelayedHover'
+import { useGlassMotion, useSlidingGlassLens } from '~/composables/useGlassSpring'
 import { AppPage } from '~/enums/appEnums'
 import { settings } from '~/logic'
 import type { DockItem } from '~/stores/mainStore'
@@ -179,6 +180,32 @@ function isDockItemActivated(dockItem: DockItem): boolean {
 const { width: windowWidth, height: windowHeight } = useWindowSize()
 const { width: dockWidth, height: dockHeight } = useElementSize(dockContentRef)
 
+const dockNavRef = ref<HTMLElement | null>(null)
+const refreshBtnRef = ref<HTMLElement | null>(null)
+const backToTopBtnRef = ref<HTMLElement | null>(null)
+const autoActionBtnRef = ref<HTMLElement | null>(null)
+
+const utilityMotionDisabled = computed(() => settings.value.disableFrostedGlass)
+const { style: refreshBtnMotionStyle } = useGlassMotion(refreshBtnRef, {
+  pressScale: 1.08,
+  disabled: utilityMotionDisabled,
+})
+const { style: backToTopBtnMotionStyle } = useGlassMotion(backToTopBtnRef, {
+  pressScale: 1.08,
+  disabled: utilityMotionDisabled,
+})
+const { style: autoActionBtnMotionStyle } = useGlassMotion(autoActionBtnRef, {
+  pressScale: 1.08,
+  disabled: utilityMotionDisabled,
+})
+const { style: dockHoverLensStyle } = useSlidingGlassLens(dockNavRef, '', {
+  followHover: true,
+  itemSelector: '.dock-item-slot',
+  hideWhenIdle: true,
+  maxStretchX: 0.14,
+  maxStretchY: 0.24,
+})
+
 const dockScale = computed((): number => {
   if (!dockHeight.value || !dockWidth.value)
     return 1
@@ -216,6 +243,8 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
     transformOrigin: origin,
   }
 })
+
+const dockHoverLensEnabled = computed(() => !settings.value.disableFrostedGlass && dockScale.value === 1)
 </script>
 
 <template>
@@ -258,8 +287,24 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
           :disabled="settings.disableFrostedGlass"
           :reduced="settings.reduceFrostedGlassBlur"
         />
-        <template v-for="dockItem in currentDockItems" :key="dockItem.page">
-          <Tooltip :content="$t(dockItem.i18nKey)" :placement="tooltipPlacement">
+        <div
+          ref="dockNavRef"
+          class="dock-nav-items"
+          :class="{ 'has-hover-lens': dockHoverLensEnabled }"
+        >
+          <span
+            v-if="dockHoverLensEnabled"
+            aria-hidden="true"
+            class="dock-hover-lens bew-glass-hover-lens"
+            :style="dockHoverLensStyle"
+          />
+          <Tooltip
+            v-for="dockItem in currentDockItems"
+            :key="dockItem.page"
+            class="dock-item-slot"
+            :content="$t(dockItem.i18nKey)"
+            :placement="tooltipPlacement"
+          >
             <button
               class="dock-item group"
               :class="{
@@ -284,7 +329,7 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
               />
             </button>
           </Tooltip>
-        </template>
+        </div>
 
         <!-- dividing line -->
         <div class="divider" />
@@ -361,48 +406,82 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
         <template
           v-if="settings.backToTopAndRefreshButtonsAreSeparated"
         >
-          <template v-for="key in 2" :key="key">
-            <Transition name="fade">
-              <button
-                v-if="key === 1 || key === 2 && !reachTop"
-                class="back-to-top-or-refresh-btn bew-glass-control bew-glass-control--pill bew-glass-control--floating"
-                :class="{
-                  inactive: hoveringDockItem.themeMode && isDark,
-                }"
-                @click="handleBackToTopOrRefresh(key === 1 ? 'refresh' : 'backToTop')"
-              >
-                <Icon
-                  v-if="key === 1"
-                  icon="line-md:rotate-270"
-                  shrink-0 rotate-90 absolute text-2xl
-                />
-                <Icon
-                  v-else
-                  icon="line-md:arrow-small-up"
-                  shrink-0 absolute text-2xl
-                />
-              </button>
-            </Transition>
-          </template>
-        </template>
-        <template v-else>
           <button
-            class="back-to-top-or-refresh-btn bew-glass-control bew-glass-control--pill bew-glass-control--floating"
+            ref="refreshBtnRef"
+            class="back-to-top-or-refresh-btn bew-glass-control bew-glass-control--pill bew-glass-control--refracting"
             :class="{
               inactive: hoveringDockItem.themeMode && isDark,
             }"
+            :style="refreshBtnMotionStyle"
+            @click="handleBackToTopOrRefresh('refresh')"
+          >
+            <LiquidGlass
+              variant="control"
+              interactive
+              :bevel="16"
+              :strength="46"
+              :disabled="settings.disableFrostedGlass"
+              :reduced="settings.reduceFrostedGlassBlur"
+            />
+            <Icon
+              icon="line-md:rotate-270"
+              shrink-0 rotate-90 absolute z-1 text-2xl
+            />
+          </button>
+          <Transition name="fade">
+            <button
+              v-if="!reachTop"
+              ref="backToTopBtnRef"
+              class="back-to-top-or-refresh-btn bew-glass-control bew-glass-control--pill bew-glass-control--refracting"
+              :class="{
+                inactive: hoveringDockItem.themeMode && isDark,
+              }"
+              :style="backToTopBtnMotionStyle"
+              @click="handleBackToTopOrRefresh('backToTop')"
+            >
+              <LiquidGlass
+                variant="control"
+                interactive
+                :bevel="16"
+                :strength="46"
+                :disabled="settings.disableFrostedGlass"
+                :reduced="settings.reduceFrostedGlassBlur"
+              />
+              <Icon
+                icon="line-md:arrow-small-up"
+                shrink-0 absolute z-1 text-2xl
+              />
+            </button>
+          </Transition>
+        </template>
+        <template v-else>
+          <button
+            ref="autoActionBtnRef"
+            class="back-to-top-or-refresh-btn bew-glass-control bew-glass-control--pill bew-glass-control--refracting"
+            :class="{
+              inactive: hoveringDockItem.themeMode && isDark,
+            }"
+            :style="autoActionBtnMotionStyle"
             @click="handleBackToTopOrRefresh('auto')"
           >
+            <LiquidGlass
+              variant="control"
+              interactive
+              :bevel="16"
+              :strength="46"
+              :disabled="settings.disableFrostedGlass"
+              :reduced="settings.reduceFrostedGlassBlur"
+            />
             <Transition name="fade">
               <Icon
                 v-if="reachTop"
                 icon="line-md:rotate-270"
-                shrink-0 rotate-90 absolute text-2xl
+                shrink-0 rotate-90 absolute z-1 text-2xl
               />
               <Icon
                 v-else
                 icon="line-md:arrow-small-up"
-                shrink-0 absolute text-2xl
+                shrink-0 absolute z-1 text-2xl
               />
             </Transition>
           </button>
@@ -492,30 +571,44 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
     }
   }
 
-  &.bottom .dock-content-inner {
+  .dock-nav-items {
+    --uno: "relative flex flex-col gap-2 overflow-visible";
+
+    .dock-hover-lens {
+      border-radius: 9999px;
+      z-index: 0;
+    }
+
+    .dock-item-slot {
+      position: relative;
+      z-index: 1;
+
+      &:hover {
+        z-index: 2;
+      }
+    }
+
+    &.has-hover-lens .dock-item:not(.active):hover {
+      background-color: transparent;
+      border-color: transparent;
+      box-shadow: none;
+    }
+  }
+
+  &.bottom .dock-content-inner,
+  &.bottom .dock-nav-items {
     --uno: "flex-row";
   }
 
   .back-to-top-or-refresh-btn {
-    --uno: "transform active:important-scale-92 hover:scale-108 cursor-pointer";
+    --uno: "cursor-pointer";
     --uno: "lg:w-45px w-35px lg:h-45px h-35px";
-    --uno: "grid place-items-center";
-
-    // Small utility buttons keep molded floating glass rim without another backdrop pass.
-    // Filtering this button adds a costly moving-feed repaint while scrolling.
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    --uno: "grid place-items-center text-$bew-text-1";
     transition:
-      transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1),
-      background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
       border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
       color var(--bew-glass-tempo-out) var(--bew-glass-ease),
       box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
       opacity 450ms var(--bew-glass-ease);
-
-    &:hover {
-      background-color: var(--bew-glass-control-hover);
-    }
 
     &.active {
       --uno: "important-bg-$bew-theme-color-auto text-$bew-text-auto";
@@ -545,7 +638,7 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
   border: 1px solid var(--bew-glass-border);
   box-shadow: var(--bew-shadow-edge-glow-1);
   transition:
-    transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    transform 280ms var(--bew-glass-spring-ease),
     background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
     border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
     color var(--bew-glass-tempo-out) var(--bew-glass-ease),
@@ -562,17 +655,53 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
   }
 
   &.active {
-    background-color: var(--bew-theme-color);
-    border-color: rgb(255 255 255 / 28%);
+    background-color: color-mix(in srgb, var(--bew-theme-color) 66%, transparent);
+    background-image: radial-gradient(
+        ellipse 82% 52% at var(--lens-light-x, 28%) var(--lens-light-y, 12%),
+        rgb(255 255 255 / 56%) 0%,
+        rgb(224 248 255 / 16%) 46%,
+        transparent 74%
+      ),
+      linear-gradient(
+        180deg,
+        rgb(255 255 255 / 40%) 0%,
+        rgb(255 255 255 / 8%) 36%,
+        transparent 66%,
+        rgb(0 0 0 / 16%) 100%
+      );
+    border-color: rgb(255 255 255 / 44%);
     color: white;
     box-shadow:
-      var(--bew-glass-control-edge-tinted),
-      0 6px 22px -2px var(--bew-theme-color-60);
+      inset 0 1.5px 1px rgb(255 255 255 / 78%),
+      inset 0 2px 6px -2px rgb(224 248 255 / 44%),
+      inset 0 -1.5px 2px rgb(0 0 0 / 26%),
+      inset 0 0 0 1.25px rgb(10 18 34 / 18%),
+      0 6px 22px -2px color-mix(in srgb, var(--bew-theme-color) 56%, transparent);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops));
+      pointer-events: none;
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
 
     &:active {
       box-shadow:
-        var(--bew-glass-control-edge-tinted),
-        0 3px 14px -1px var(--bew-theme-color-80);
+        inset 0 1.5px 1px rgb(255 255 255 / 82%),
+        inset 0 -1.5px 2px rgb(0 0 0 / 28%),
+        inset 0 0 0 1.25px rgb(10 18 34 / 20%),
+        0 3px 14px -1px color-mix(in srgb, var(--bew-theme-color) 74%, transparent);
     }
 
     &.disable-glowing-effect {
@@ -580,36 +709,37 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
     }
 
     &.dock-item--light-lens {
-      background-color: #f4f7fb;
-      background-image: linear-gradient(
-        180deg,
-        rgb(255 255 255 / 100%) 0%,
-        rgb(242 246 252 / 94%) 54%,
-        rgb(218 225 236 / 96%) 100%
-      );
-      border-color: rgb(255 255 255 / 88%);
+      background-color: rgb(236 244 255 / 76%);
+      background-image: radial-gradient(
+          ellipse 84% 54% at var(--lens-light-x, 28%) var(--lens-light-y, 12%),
+          rgb(255 255 255 / 96%) 0%,
+          rgb(220 244 255 / 44%) 48%,
+          transparent 78%
+        ),
+        linear-gradient(180deg, rgb(255 255 255 / 88%) 0%, rgb(230 240 252 / 64%) 54%, rgb(210 224 242 / 78%) 100%);
+      border-color: rgb(255 255 255 / 86%);
       color: #0b0d12;
       box-shadow:
         inset 0 1.5px 0.75px rgb(255 255 255 / 100%),
-        inset 0 -2px 3px rgb(15 23 42 / 22%),
-        inset 0 0 0 1.5px rgb(255 255 255 / 62%),
-        0 6px 22px -4px rgb(255 255 255 / 44%),
+        inset 0 -2px 3px rgb(15 23 42 / 24%),
+        inset 0 0 0 1.5px rgb(255 255 255 / 58%),
+        0 6px 22px -4px rgb(255 255 255 / 42%),
         0 8px 20px -6px rgb(0 0 0 / 48%);
 
       &:active {
         box-shadow:
           inset 0 1.5px 0.75px rgb(255 255 255 / 100%),
-          inset 0 -2px 3px rgb(15 23 42 / 26%),
-          inset 0 0 0 1.5px rgb(255 255 255 / 68%),
-          0 4px 16px -2px rgb(255 255 255 / 56%),
+          inset 0 -2px 3px rgb(15 23 42 / 28%),
+          inset 0 0 0 1.5px rgb(255 255 255 / 66%),
+          0 4px 16px -2px rgb(255 255 255 / 52%),
           0 4px 12px -4px rgb(0 0 0 / 52%);
       }
 
       &.disable-glowing-effect {
         box-shadow:
           inset 0 1.5px 0.75px rgb(255 255 255 / 100%),
-          inset 0 -2px 3px rgb(15 23 42 / 22%),
-          inset 0 0 0 1.5px rgb(255 255 255 / 62%),
+          inset 0 -2px 3px rgb(15 23 42 / 24%),
+          inset 0 0 0 1.5px rgb(255 255 255 / 58%),
           var(--bew-shadow-2) !important;
       }
     }
@@ -621,6 +751,86 @@ const dockTransformStyle = computed((): { transform: string, transformOrigin: st
 
   svg {
     --uno: "lg:w-22px w-18px lg:h-22px h-18px block align-middle";
+  }
+}
+
+:host(.disable-frosted-glass),
+:root.disable-frosted-glass {
+  .dock-nav-items {
+    .dock-hover-lens {
+      display: none;
+    }
+
+    &.has-hover-lens .dock-item:not(.active):hover {
+      background-color: var(--bew-glass-control-hover);
+      border-color: var(--bew-border-color);
+    }
+  }
+
+  .back-to-top-or-refresh-btn {
+    transition:
+      transform 240ms var(--bew-glass-spring-ease),
+      background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
+      opacity 450ms var(--bew-glass-ease);
+
+    &:hover {
+      background-color: var(--bew-glass-control-hover);
+      transform: scale(1.05);
+    }
+
+    &:active {
+      transform: scale(0.94);
+    }
+  }
+
+  .dock-item.active {
+    background-color: var(--bew-theme-color);
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+
+    &::after {
+      display: none;
+    }
+
+    &.dock-item--light-lens {
+      background-color: #f4f7fb;
+      background-image: none;
+      border-color: var(--bew-border-color);
+      box-shadow: none;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dock-nav-items {
+    .dock-hover-lens {
+      display: none;
+    }
+
+    &.has-hover-lens .dock-item:not(.active):hover {
+      background-color: var(--bew-glass-control-hover);
+      border-color: var(--bew-border-color);
+    }
+  }
+
+  .dock-item.active {
+    background-color: var(--bew-theme-color);
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+
+    &::after {
+      display: none;
+    }
+
+    &.dock-item--light-lens {
+      background-color: #f4f7fb;
+      background-image: none;
+      border-color: var(--bew-border-color);
+      box-shadow: none;
+    }
   }
 }
 </style>
