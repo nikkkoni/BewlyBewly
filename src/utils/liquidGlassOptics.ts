@@ -5,6 +5,7 @@
 export const DESIGN_HEIGHT = 120
 export const MAX_LENS_SIDE = 1536
 export const MAX_LENS_AREA = 180_000
+export const SUPERSAMPLE_MAX_SIDE = 120
 export const QUANTIZE_THRESHOLD = 64
 export const QUANTIZE_STEP = 8
 
@@ -28,69 +29,69 @@ export interface GlassVariantConfig {
 export const GLASS_VARIANTS: Record<GlassVariant, GlassVariantConfig> = {
   chrome: {
     bendMode: 'bezel',
-    strength: 26,
-    bottomStrength: 18,
-    frost: 1.4,
-    bottomFrost: 2.6,
-    dispersion: 0.055,
-    saturate: 1.58,
-    bevel: 22,
-    shadingWeight: 0.96,
+    strength: 52,
+    bottomStrength: 34,
+    frost: 0.25,
+    bottomFrost: 0.9,
+    dispersion: 0.11,
+    saturate: 1.88,
+    bevel: 24,
+    shadingWeight: 1.05,
   },
   control: {
     bendMode: 'edge',
-    strength: 32,
-    bottomStrength: 20,
-    frost: 0.6,
-    bottomFrost: 1.6,
-    dispersion: 0.065,
-    saturate: 1.5,
-    bevel: 18,
-    shadingWeight: 1.06,
+    strength: 56,
+    bottomStrength: 34,
+    frost: 0,
+    bottomFrost: 0.8,
+    dispersion: 0.125,
+    saturate: 1.92,
+    bevel: 22,
+    shadingWeight: 1.15,
   },
   lens: {
     bendMode: 'edge',
-    strength: 28,
-    bottomStrength: 18,
-    frost: 0.35,
-    bottomFrost: 1.2,
-    dispersion: 0.065,
-    saturate: 1.45,
-    bevel: 16,
-    shadingWeight: 1.02,
+    strength: 62,
+    bottomStrength: 36,
+    frost: 0,
+    bottomFrost: 0.6,
+    dispersion: 0.14,
+    saturate: 2.0,
+    bevel: 20,
+    shadingWeight: 1.2,
   },
   search: {
     bendMode: 'bezel',
-    strength: 22,
-    bottomStrength: 16,
-    frost: 3.5,
-    bottomFrost: 3,
-    dispersion: 0,
-    saturate: 1.75,
-    bevel: 17,
-    shadingWeight: 0.8,
+    strength: 46,
+    bottomStrength: 28,
+    frost: 0.7,
+    bottomFrost: 0.8,
+    dispersion: 0.08,
+    saturate: 1.95,
+    bevel: 22,
+    shadingWeight: 1.0,
   },
   popover: {
     bendMode: 'bezel',
-    strength: 22,
-    bottomStrength: 16,
-    frost: 9,
-    bottomFrost: 6,
-    dispersion: 0,
-    saturate: 1.5,
-    bevel: 22,
-    shadingWeight: 0.74,
+    strength: 44,
+    bottomStrength: 26,
+    frost: 2.0,
+    bottomFrost: 1.6,
+    dispersion: 0.055,
+    saturate: 1.84,
+    bevel: 26,
+    shadingWeight: 0.95,
   },
   modal: {
-    bendMode: 'radial',
-    strength: 26,
-    bottomStrength: 18,
-    frost: 12,
-    bottomFrost: 8,
-    dispersion: 0,
-    saturate: 1.46,
-    bevel: 26,
-    shadingWeight: 0.66,
+    bendMode: 'bezel',
+    strength: 48,
+    bottomStrength: 28,
+    frost: 3.2,
+    bottomFrost: 2.2,
+    dispersion: 0.04,
+    saturate: 1.76,
+    bevel: 30,
+    shadingWeight: 0.9,
   },
 }
 
@@ -112,7 +113,8 @@ export function validateGlassDimensions(width: number, height: number, cornerRad
 
 export function computeMapDimensions(width: number, height: number, cornerRadius: number) {
   validateGlassDimensions(width, height, cornerRadius)
-  const ratio = Math.min(1, MAX_LENS_SIDE / Math.max(width, height), Math.sqrt(MAX_LENS_AREA / (width * height)))
+  const baseScale = Math.max(width, height) <= SUPERSAMPLE_MAX_SIDE ? 2 : 1
+  const ratio = Math.min(baseScale, MAX_LENS_SIDE / Math.max(width, height), Math.sqrt(MAX_LENS_AREA / (width * height)))
   return {
     mapWidth: Math.max(1, Math.round(width * ratio)),
     mapHeight: Math.max(1, Math.round(height * ratio)),
@@ -140,11 +142,11 @@ export function resolveBevel(
   requestedBevel: number,
   edges: GlassEdges = 'all',
 ): number {
-  const safeRequested = Number.isFinite(requestedBevel) && requestedBevel > 0 ? requestedBevel : 20
+  const safeRequested = Number.isFinite(requestedBevel) && requestedBevel > 0 ? requestedBevel : 22
   if (edges === 'bottom')
-    return clamp(safeRequested, 1, Math.max(1, Math.min(28, height * 0.45)))
+    return clamp(safeRequested, 1, Math.max(1, Math.min(32, height * 0.48)))
   const minHalf = Math.min(width, height) / 2
-  return clamp(safeRequested, Math.min(1, minHalf), Math.max(0.001, Math.min(34, minHalf)))
+  return clamp(safeRequested, Math.min(1, minHalf), Math.max(0.001, Math.min(36, minHalf)))
 }
 
 /** Exact signed distance to an axis-aligned rounded rectangle centered at the origin. */
@@ -281,9 +283,12 @@ export function evaluateBendVector(
     return { dx: 0, dy: 0, mag: 0 }
 
   if (bendMode === 'radial') {
-    const span = Math.max(1e-3, (edges === 'bottom' ? halfH : Math.min(halfW, halfH)) * 0.7)
+    const x = clamp(-distance / bevel, 0, 1)
+    const bezelArc = (1 - Math.sqrt(Math.max(0, (2 - x) * x))) ** 0.72
+    const span = Math.max(1e-3, (edges === 'bottom' ? halfH : Math.min(halfW, halfH)) * 0.72)
     const ratio = clamp(1 - Math.abs(distance) / span, 0, 1)
-    const mag = ratio ** 12
+    const radialTail = ratio ** 5
+    const mag = clamp(bezelArc * 0.88 + radialTail * 0.22, 0, 1)
     if (mag <= 1e-6)
       return { dx: 0, dy: 0, mag: 0 }
     if (edges === 'bottom')
@@ -291,21 +296,27 @@ export function evaluateBendVector(
     const distFromCenter = Math.hypot(px, py)
     if (distFromCenter <= 1e-4)
       return { dx: 0, dy: 0, mag: 0 }
-    return {
-      dx: (-px / distFromCenter) * mag,
-      dy: (-py / distFromCenter) * mag,
-      mag,
-    }
+    const rx = -px / distFromCenter
+    const ry = -py / distFromCenter
+    const bx = -wayX * bezelArc * 0.72 + rx * (bezelArc * 0.28 + radialTail * 0.35)
+    const by = -wayY * bezelArc * 0.72 + ry * (bezelArc * 0.28 + radialTail * 0.35)
+    const bLen = Math.hypot(bx, by)
+    return bLen > 1e-6
+      ? { dx: (bx / bLen) * mag, dy: (by / bLen) * mag, mag }
+      : { dx: 0, dy: 0, mag: 0 }
   }
 
   let mag = 0
   if (bendMode === 'bezel') {
     const x = clamp(-distance / bevel, 0, 1)
-    mag = 1 - Math.sqrt(Math.max(0, (2 - x) * x))
+    // Fuller convex circular-arc falloff preserves C1 zero slope into the flat center
+    // (`arc ~ (1 - x)^2 / 2`, so `arc^0.72 ~ (1 - x)^1.44`) while filling the whole bezel lip.
+    const arc = 1 - Math.sqrt(Math.max(0, (2 - x) * x))
+    mag = arc > 0 ? arc ** 0.72 : 0
   }
   else {
     const edge = 1 - smoothstep(0, bevel, -distance)
-    mag = edge ** 1.6
+    mag = edge > 0 ? edge ** 1.32 : 0
   }
 
   if (mag <= 1e-6)

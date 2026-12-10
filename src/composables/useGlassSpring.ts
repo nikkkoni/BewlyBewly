@@ -22,14 +22,42 @@ export const GLASS_SPRINGS = {
   hoverX: { omega: 17, zeta: 0.42 },
   hoverY: { omega: 12, zeta: 0.34 },
   slide: { omega: 14, zeta: 0.75 },
+  drag: { omega: 38, zeta: 0.92 },
+  pullRelease: { omega: 20, zeta: 0.44 },
+  light: { omega: 18, zeta: 0.85 },
 } as const satisfies Record<string, GlassSpringConfig>
 
+export const BASE_RIM_ANGLE = 135
+export const MAX_RIM_LEAN_DEG = 42
+
 const MAX_DT = 1 / 30
-const PRESS_LIGHT_RISE_MS = 240
-const PRESS_LIGHT_FADE_MS = 420
+const PRESS_LIGHT_RISE_MS = 220
+const PRESS_LIGHT_FADE_MS = 380
+const REST_LIGHT_X = 22
+const REST_LIGHT_Y = 8
 
 export function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function isCoarsePointer(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+}
+
+/**
+ * Rotate the 135deg diagonal Fresnel rim up to +/-42deg leaning 40% toward
+ * pointer position expressed as percentages in [0, 100] across the glass box.
+ */
+export function computeRimAngle(rawXPercent: number, rawYPercent: number): number {
+  const dx = clamp((rawXPercent - 50) / 50, -1, 1)
+  const dy = clamp((rawYPercent - 50) / 50, -1, 1)
+  const radial = Math.min(1, Math.hypot(dx, dy))
+  if (radial <= 1e-4)
+    return BASE_RIM_ANGLE
+  const pointerAngle = (Math.atan2(dx, -dy) * 180) / Math.PI + 180
+  const shortestDelta = ((pointerAngle - BASE_RIM_ANGLE + 540) % 360) - 180
+  const lean = clamp(shortestDelta * 0.4 * radial, -MAX_RIM_LEAN_DEG, MAX_RIM_LEAN_DEG)
+  return Math.round((BASE_RIM_ANGLE + lean) * 2) / 2
 }
 
 /** Advance a 1D damped harmonic oscillator analytically over dt seconds (clamped to 1/30s). */
@@ -169,40 +197,91 @@ export interface UseGlassMotionOptions {
   hoverScale?: number
   maxGrowPx?: number
   hoverWobble?: number
+  pull?: boolean
+  pullResistance?: number
+  maxPullPx?: number
+  stretchMax?: number
   disabled?: MaybeRefOrGetter<boolean>
 }
 
+function rubberBandPull(delta: number, resistance: number, maxPullPx: number): number {
+  if (maxPullPx <= 0 || resistance <= 0 || delta === 0)
+    return 0
+  return clamp((delta * resistance) / (1 + Math.abs(delta) / (maxPullPx * 2.5)), -maxPullPx, maxPullPx)
+}
+
 /**
- * Restrained tactile press bloom and out-of-phase anisotropic hover drop wobble.
- * Emits an empty style object at rest so idle surfaces stay un-transformed.
+ * Water-drop anisotropic hover wobble, elastic press bloom, asymptotic gel PULL
+ * drag with area-preserving squash-and-stretch, and rotating cursor-leaning Fresnel
+ * rim CSS variables. Emits `{}` at rest so idle elements stay zero-overhead.
  */
 export function useGlassMotion(
   elRef: Ref<HTMLElement | null | undefined>,
   options: UseGlassMotionOptions = {},
 ) {
-  const pressScale = options.pressScale ?? 1.045
-  const hoverScale = options.hoverScale ?? 1.022
-  const maxGrowPx = options.maxGrowPx ?? 4
-  const hoverWobble = options.hoverWobble ?? 0.2
+  const pressScale = options.pressScale ?? 1.08
+  const hoverScale = options.hoverScale ?? 1.045
+  const maxGrowPx = options.maxGrowPx ?? 6
+  const hoverWobble = options.hoverWobble ?? 0.032
+  const pullEnabled = options.pull ?? true
+  const pullResistance = options.pullResistance ?? 0.55
+  const maxPullPx = options.maxPullPx ?? 8
+  const explicitStretchMax = options.stretchMax
+  const defaultStretchMax = explicitStretchMax ?? 0.14
+  const hoverSpan = Math.max(Math.abs(hoverScale - 1), 0.04)
 
   let pressState: GlassSpringState = { value: 0, velocity: 0 }
   let hoverXState: GlassSpringState = { value: 0, velocity: 0 }
   let hoverYState: GlassSpringState = { value: 0, velocity: 0 }
+  let pullXState: GlassSpringState = { value: 0, velocity: 0 }
+  let pullYState: GlassSpringState = { value: 0, velocity: 0 }
+  let lightXState: GlassSpringState = { value: REST_LIGHT_X, velocity: 0 }
+  let lightYState: GlassSpringState = { value: REST_LIGHT_Y, velocity: 0 }
+  let rimAngleState: GlassSpringState = { value: BASE_RIM_ANGLE, velocity: 0 }
+
   let pressTarget = 0
   let hoverTarget = 0
+  let pullTargetX = 0
+  let pullTargetY = 0
+  let lightTargetX = REST_LIGHT_X
+  let lightTargetY = REST_LIGHT_Y
+  let rimAngleTarget = BASE_RIM_ANGLE
+
+  let pressOriginX = 0
+  let pressOriginY = 0
+  let lastMoveX = 0
+  let lastMoveY = 0
+  let lastMoveTime = 0
+  let hasLastMove = false
+  let pointerTracked = false
   let frame = 0
   let lastTime = 0
 
+  const translateX = ref(0)
+  const translateY = ref(0)
   const scaleX = ref(1)
   const scaleY = ref(1)
+  const lightX = ref(REST_LIGHT_X)
+  const lightY = ref(REST_LIGHT_Y)
+  const rimAngle = ref(BASE_RIM_ANGLE)
+  const hoverLevel = ref(0)
+  const pressLevel = ref(0)
   const isActive = ref(false)
+  const hovered = ref(false)
+  const pressed = ref(false)
+  const pulling = ref(false)
 
   const style = computed<CSSProperties>(() => {
     if (!isActive.value)
       return {}
     return {
-      transform: `scale3d(${scaleX.value.toFixed(4)}, ${scaleY.value.toFixed(4)}, 1)`,
-    }
+      'transform': `translate3d(${translateX.value.toFixed(2)}px, ${translateY.value.toFixed(2)}px, 0) scale(${scaleX.value.toFixed(4)}, ${scaleY.value.toFixed(4)})`,
+      '--lens-light-x': `${lightX.value.toFixed(1)}%`,
+      '--lens-light-y': `${lightY.value.toFixed(1)}%`,
+      '--lens-rim-angle': `${rimAngle.value.toFixed(1)}deg`,
+      '--lens-hover': hoverLevel.value.toFixed(3),
+      '--lens-press': pressLevel.value.toFixed(3),
+    } as CSSProperties
   })
 
   function stop() {
@@ -213,48 +292,142 @@ export function useGlassMotion(
     lastTime = 0
   }
 
+  function detachWindowDrag() {
+    if (!pointerTracked || typeof window === 'undefined')
+      return
+    pointerTracked = false
+    window.removeEventListener('pointermove', onWindowPointerMove)
+    window.removeEventListener('pointerup', onWindowPointerUp)
+    window.removeEventListener('pointercancel', onWindowPointerUp)
+  }
+
   function reset() {
     stop()
+    detachWindowDrag()
     pressState = { value: 0, velocity: 0 }
     hoverXState = { value: 0, velocity: 0 }
     hoverYState = { value: 0, velocity: 0 }
+    pullXState = { value: 0, velocity: 0 }
+    pullYState = { value: 0, velocity: 0 }
+    lightXState = { value: REST_LIGHT_X, velocity: 0 }
+    lightYState = { value: REST_LIGHT_Y, velocity: 0 }
+    rimAngleState = { value: BASE_RIM_ANGLE, velocity: 0 }
     pressTarget = 0
     hoverTarget = 0
+    pullTargetX = 0
+    pullTargetY = 0
+    lightTargetX = REST_LIGHT_X
+    lightTargetY = REST_LIGHT_Y
+    rimAngleTarget = BASE_RIM_ANGLE
+    hasLastMove = false
+    translateX.value = 0
+    translateY.value = 0
     scaleX.value = 1
     scaleY.value = 1
+    lightX.value = REST_LIGHT_X
+    lightY.value = REST_LIGHT_Y
+    rimAngle.value = BASE_RIM_ANGLE
+    hoverLevel.value = 0
+    pressLevel.value = 0
+    hovered.value = false
+    pressed.value = false
+    pulling.value = false
     isActive.value = false
   }
 
-  function applyScale() {
+  function updatePointerLight(clientX: number, clientY: number) {
+    const el = elRef.value
+    if (!el || !Number.isFinite(clientX) || !Number.isFinite(clientY))
+      return
+    const rect = el.getBoundingClientRect()
+    if (!rect.width || !rect.height)
+      return
+    const rawX = clamp(((clientX - rect.left) / rect.width) * 100, 0, 100)
+    const rawY = clamp(((clientY - rect.top) / rect.height) * 100, 0, 100)
+    lightTargetX = REST_LIGHT_X + (rawX - REST_LIGHT_X) * 0.4
+    lightTargetY = REST_LIGHT_Y + (rawY - REST_LIGHT_Y) * 0.4
+    rimAngleTarget = computeRimAngle(rawX, rawY)
+  }
+
+  function resetLightTargets() {
+    lightTargetX = REST_LIGHT_X
+    lightTargetY = REST_LIGHT_Y
+    rimAngleTarget = BASE_RIM_ANGLE
+  }
+
+  function applyState() {
     const el = elRef.value
     const width = el?.offsetWidth || 80
     const height = el?.offsetHeight || 40
+    const minSide = Math.min(width, height)
     const capX = 1 + maxGrowPx / Math.max(width, 1)
     const capY = 1 + maxGrowPx / Math.max(height, 1)
-    const rawX = 1 + hoverXState.value * (hoverScale - 1) + pressState.value * (pressScale - 1)
-    const rawY = 1 + hoverYState.value * (hoverScale - 1) + pressState.value * (pressScale - 1)
-    scaleX.value = clamp(rawX, 0.94, capX)
-    scaleY.value = clamp(rawY, 0.94, capY)
-    isActive.value = Math.abs(scaleX.value - 1) > 0.0004 || Math.abs(scaleY.value - 1) > 0.0004
+    const hoverDeltaX = hoverXState.value * (hoverScale - 1)
+    const hoverDeltaY = hoverYState.value * (hoverScale - 1)
+    const pressMix = 1 - clamp(pressState.value, 0, 1) * 0.55
+    const pressDelta = pressState.value * (pressScale - 1)
+    const baseScaleX = clamp(1 + hoverDeltaX * pressMix + pressDelta, 0.88, capX)
+    const baseScaleY = clamp(1 + hoverDeltaY * pressMix + pressDelta, 0.88, capY)
+
+    const effectiveStretch = explicitStretchMax ?? (minSide <= 52 ? Math.max(defaultStretchMax, 0.18) : defaultStretchMax)
+    const normX = maxPullPx > 0 ? clamp(Math.abs(pullXState.value) / maxPullPx, 0, 1.35) : 0
+    const normY = maxPullPx > 0 ? clamp(Math.abs(pullYState.value) / maxPullPx, 0, 1.35) : 0
+    const kx = normX * effectiveStretch
+    const ky = normY * effectiveStretch
+    const stretchX = (1 + kx) / Math.sqrt(1 + ky)
+    const stretchY = (1 + ky) / Math.sqrt(1 + kx)
+
+    translateX.value = pullXState.value
+    translateY.value = pullYState.value
+    scaleX.value = clamp(baseScaleX * stretchX, 0.84, capX + effectiveStretch)
+    scaleY.value = clamp(baseScaleY * stretchY, 0.84, capY + effectiveStretch)
+    lightX.value = lightXState.value
+    lightY.value = lightYState.value
+    rimAngle.value = rimAngleState.value
+    hoverLevel.value = clamp((hoverXState.value + hoverYState.value) * 0.5, 0, 1)
+    pressLevel.value = clamp(pressState.value, 0, 1)
+
+    const displaced = Math.abs(translateX.value) > 0.02
+      || Math.abs(translateY.value) > 0.02
+      || Math.abs(scaleX.value - 1) > 0.0004
+      || Math.abs(scaleY.value - 1) > 0.0004
+      || Math.abs(rimAngle.value - BASE_RIM_ANGLE) > 0.08
+      || hoverLevel.value > 0.002
+      || pressLevel.value > 0.002
+    isActive.value = displaced || hovered.value || pressed.value || pulling.value
   }
 
   function tick(now: number) {
     frame = 0
     const dt = lastTime ? (now - lastTime) / 1000 : 1 / 60
     lastTime = now
+    const pullSpring = pressed.value ? GLASS_SPRINGS.drag : GLASS_SPRINGS.pullRelease
     const p = stepSpring(pressState, pressTarget, GLASS_SPRINGS.press, dt)
     const hx = stepSpring(hoverXState, hoverTarget, GLASS_SPRINGS.hoverX, dt)
     const hy = stepSpring(hoverYState, hoverTarget, GLASS_SPRINGS.hoverY, dt)
+    const px = stepSpring(pullXState, pullTargetX, pullSpring, dt)
+    const py = stepSpring(pullYState, pullTargetY, pullSpring, dt)
+    const lx = stepSpring(lightXState, lightTargetX, GLASS_SPRINGS.light, dt)
+    const ly = stepSpring(lightYState, lightTargetY, GLASS_SPRINGS.light, dt)
+    const ra = stepSpring(rimAngleState, rimAngleTarget, GLASS_SPRINGS.light, dt)
+
     pressState = { value: p.value, velocity: p.velocity }
     hoverXState = { value: hx.value, velocity: hx.velocity }
     hoverYState = { value: hy.value, velocity: hy.velocity }
-    applyScale()
-    if (!p.settled || !hx.settled || !hy.settled) {
+    pullXState = { value: px.value, velocity: px.velocity }
+    pullYState = { value: py.value, velocity: py.velocity }
+    lightXState = { value: lx.value, velocity: lx.velocity }
+    lightYState = { value: ly.value, velocity: ly.velocity }
+    rimAngleState = { value: ra.value, velocity: ra.velocity }
+
+    applyState()
+    const allSettled = p.settled && hx.settled && hy.settled && px.settled && py.settled && lx.settled && ly.settled && ra.settled
+    if (!allSettled) {
       frame = requestAnimationFrame(tick)
     }
     else {
       lastTime = 0
-      if (pressTarget === 0 && hoverTarget === 0)
+      if (pressTarget === 0 && hoverTarget === 0 && pullTargetX === 0 && pullTargetY === 0)
         isActive.value = false
     }
   }
@@ -271,31 +444,116 @@ export function useGlassMotion(
   }
 
   function onPointerEnter(event: PointerEvent) {
-    if (event.pointerType === 'touch' || toValue(options.disabled))
+    if (event.pointerType === 'touch' || isCoarsePointer() || toValue(options.disabled))
       return
+    hovered.value = true
     hoverTarget = 1
-    hoverXState.velocity += hoverWobble
-    hoverYState.velocity -= hoverWobble * 0.7
+    let axisSign = 1
+    const rect = elRef.value?.getBoundingClientRect()
+    if (rect && rect.width > 0 && rect.height > 0 && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+      const nx = Math.abs((event.clientX - rect.left) / rect.width - 0.5)
+      const ny = Math.abs((event.clientY - rect.top) / rect.height - 0.5)
+      axisSign = ny > nx ? -1 : 1
+    }
+    if (hoverWobble > 0) {
+      const ratio = hoverWobble / hoverSpan
+      hoverXState.velocity += ratio * GLASS_SPRINGS.hoverX.omega * 1.45 * axisSign
+      hoverYState.velocity -= ratio * GLASS_SPRINGS.hoverY.omega * 1.25 * axisSign
+    }
+    hasLastMove = Number.isFinite(event.clientX) && Number.isFinite(event.clientY)
+    lastMoveX = event.clientX
+    lastMoveY = event.clientY
+    lastMoveTime = performance.now()
+    updatePointerLight(event.clientX, event.clientY)
+    kick()
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    if (event.pointerType === 'touch' || isCoarsePointer() || toValue(options.disabled))
+      return
+    if (!hovered.value && !pressed.value) {
+      hovered.value = true
+      hoverTarget = 1
+    }
+    const now = performance.now()
+    if (hoverWobble > 0 && hasLastMove && !pressed.value) {
+      const elapsed = Math.max(8, now - lastMoveTime)
+      const speedX = Math.abs(event.clientX - lastMoveX) / elapsed
+      const speedY = Math.abs(event.clientY - lastMoveY) / elapsed
+      const deltaBias = clamp((speedX - speedY) * 0.35, -0.4, 0.4)
+      if (Math.abs(deltaBias) > 0.04) {
+        const ratio = hoverWobble / hoverSpan
+        hoverXState.velocity += ratio * GLASS_SPRINGS.hoverX.omega * deltaBias
+        hoverYState.velocity -= ratio * GLASS_SPRINGS.hoverY.omega * deltaBias * 0.8
+      }
+    }
+    hasLastMove = true
+    lastMoveX = event.clientX
+    lastMoveY = event.clientY
+    lastMoveTime = now
+    updatePointerLight(event.clientX, event.clientY)
     kick()
   }
 
   function onPointerLeave() {
+    hovered.value = false
     hoverTarget = 0
+    hasLastMove = false
+    if (!pressed.value)
+      resetLightTargets()
+    kick()
+  }
+
+  function onWindowPointerMove(event: PointerEvent) {
+    if (!pressed.value || toValue(options.disabled))
+      return
+    if (pullEnabled && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+      const dx = event.clientX - pressOriginX
+      const dy = event.clientY - pressOriginY
+      if (!pulling.value && Math.hypot(dx, dy) > 1.5)
+        pulling.value = true
+      pullTargetX = rubberBandPull(dx, pullResistance, maxPullPx)
+      pullTargetY = rubberBandPull(dy, pullResistance, maxPullPx)
+    }
+    if (event.pointerType !== 'touch' && !isCoarsePointer())
+      updatePointerLight(event.clientX, event.clientY)
+    kick()
+  }
+
+  function onWindowPointerUp() {
+    detachWindowDrag()
+    if (!pressed.value && !pulling.value)
+      return
+    pressed.value = false
+    pulling.value = false
     pressTarget = 0
+    pullTargetX = 0
+    pullTargetY = 0
+    if (!hovered.value)
+      resetLightTargets()
     kick()
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (event.button !== 0 && event.pointerType === 'mouse')
+    if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse')
       return
     if (toValue(options.disabled))
       return
+    pressed.value = true
+    pulling.value = false
     pressTarget = 1
-    kick()
-  }
-
-  function onPointerUp() {
-    pressTarget = 0
+    pressOriginX = Number.isFinite(event.clientX) ? event.clientX : 0
+    pressOriginY = Number.isFinite(event.clientY) ? event.clientY : 0
+    pullTargetX = 0
+    pullTargetY = 0
+    if (event.pointerType !== 'touch' && !isCoarsePointer())
+      updatePointerLight(event.clientX, event.clientY)
+    if (!pointerTracked && typeof window !== 'undefined' && !prefersReducedMotion()) {
+      pointerTracked = true
+      window.addEventListener('pointermove', onWindowPointerMove, { passive: true })
+      window.addEventListener('pointerup', onWindowPointerUp, { passive: true })
+      window.addEventListener('pointercancel', onWindowPointerUp, { passive: true })
+    }
     kick()
   }
 
@@ -307,16 +565,19 @@ export function useGlassMotion(
         return
       }
       el.addEventListener('pointerenter', onPointerEnter, { passive: true })
+      el.addEventListener('pointermove', onPointerMove, { passive: true })
       el.addEventListener('pointerleave', onPointerLeave, { passive: true })
       el.addEventListener('pointerdown', onPointerDown, { passive: true })
-      el.addEventListener('pointerup', onPointerUp, { passive: true })
-      el.addEventListener('pointercancel', onPointerUp, { passive: true })
+      el.addEventListener('pointerup', onWindowPointerUp, { passive: true })
+      el.addEventListener('pointercancel', onWindowPointerUp, { passive: true })
       onCleanup(() => {
+        detachWindowDrag()
         el.removeEventListener('pointerenter', onPointerEnter)
+        el.removeEventListener('pointermove', onPointerMove)
         el.removeEventListener('pointerleave', onPointerLeave)
         el.removeEventListener('pointerdown', onPointerDown)
-        el.removeEventListener('pointerup', onPointerUp)
-        el.removeEventListener('pointercancel', onPointerUp)
+        el.removeEventListener('pointerup', onWindowPointerUp)
+        el.removeEventListener('pointercancel', onWindowPointerUp)
       })
     },
     { immediate: true },
@@ -327,7 +588,7 @@ export function useGlassMotion(
     reset()
   })
 
-  return { style, active: isActive, reset }
+  return { style, active: isActive, hovered, pressed, pulling, reset }
 }
 
 export interface UseGlassPressLightOptions {
@@ -336,7 +597,7 @@ export interface UseGlassPressLightOptions {
   disabled?: MaybeRefOrGetter<boolean>
 }
 
-/** Radial white press illumination (240ms rise / 420ms fade, radius clamped 36-180px). */
+/** Radial white press illumination (220ms rise / 380ms fade, radius clamped 36-180px). */
 export function useGlassPressLight(
   elRef: Ref<HTMLElement | null | undefined>,
   options: UseGlassPressLightOptions = {},
@@ -482,17 +743,26 @@ export interface UseSlidingGlassLensOptions {
   maxStretchX?: number
   maxStretchY?: number
   padding?: number
+  followHover?: boolean
+  itemSelector?: string
+  hideWhenIdle?: boolean
 }
 
-/** Track an active segmented/tab child via GLASS_SPRINGS.slide with subtle bounded transit stretch. */
+/**
+ * Track an active segmented/tab child (and optionally hovered menu rows) via
+ * GLASS_SPRINGS.slide with lively bounded droplet elongation mid-flight.
+ */
 export function useSlidingGlassLens(
   containerRef: Ref<HTMLElement | null | undefined>,
   activeSelector: string,
   options: UseSlidingGlassLensOptions = {},
 ) {
-  const maxStretchX = options.maxStretchX ?? 0.1
-  const maxStretchY = options.maxStretchY ?? 0.18
+  const maxStretchX = options.maxStretchX ?? 0.14
+  const maxStretchY = options.maxStretchY ?? 0.24
   const padding = options.padding ?? 0
+  const followHover = options.followHover ?? false
+  const hoverSelector = options.itemSelector || activeSelector
+  const hideWhenIdle = options.hideWhenIdle ?? false
 
   let xState: GlassSpringState = { value: 0, velocity: 0 }
   let yState: GlassSpringState = { value: 0, velocity: 0 }
@@ -502,10 +772,13 @@ export function useSlidingGlassLens(
   let targetY = 0
   let targetW = 0
   let targetH = 0
+  let hoveredEl: HTMLElement | null = null
   let frame = 0
   let lastTime = 0
 
   const ready = ref(false)
+  const visible = ref(false)
+  const hovered = ref(false)
   const moving = ref(false)
   const box = ref({ x: 0, y: 0, width: 0, height: 0 })
 
@@ -516,7 +789,8 @@ export function useSlidingGlassLens(
       transform: `translate3d(${box.value.x.toFixed(2)}px, ${box.value.y.toFixed(2)}px, 0)`,
       width: `${box.value.width.toFixed(2)}px`,
       height: `${box.value.height.toFixed(2)}px`,
-      opacity: 1,
+      opacity: visible.value ? 1 : 0,
+      pointerEvents: 'none',
     }
   })
 
@@ -537,8 +811,8 @@ export function useSlidingGlassLens(
     if (withStretch) {
       const speedX = Math.abs(xState.velocity)
       const speedY = Math.abs(yState.velocity)
-      const motionX = clamp(speedX / 1200, 0, 1)
-      const motionY = clamp(speedY / 1200, 0, 1)
+      const motionX = clamp(speedX / 1100, 0, 1)
+      const motionY = clamp(speedY / 1100, 0, 1)
       stretchX = motionX * maxStretchX + motionY * maxStretchY
       stretchY = motionX * maxStretchY + motionY * maxStretchX
     }
@@ -574,10 +848,21 @@ export function useSlidingGlassLens(
 
   function update(immediate = false) {
     const container = containerRef.value
-    const activeEl = container?.querySelector<HTMLElement>(activeSelector)
-    if (!container || !activeEl) {
+    if (!container) {
       stop()
       ready.value = false
+      visible.value = false
+      moving.value = false
+      return
+    }
+    const activeHover = followHover && hoveredEl && container.contains(hoveredEl) ? hoveredEl : null
+    const activeEl = activeHover
+      ?? (followHover && hideWhenIdle ? null : (activeSelector ? container.querySelector<HTMLElement>(activeSelector) : null))
+    if (!activeEl) {
+      stop()
+      visible.value = false
+      if (!hideWhenIdle)
+        ready.value = false
       moving.value = false
       return
     }
@@ -591,18 +876,21 @@ export function useSlidingGlassLens(
     targetW = activeRect.width
     targetH = activeRect.height
 
-    if (!ready.value || immediate || prefersReducedMotion()) {
+    const snapIn = !ready.value || !visible.value || immediate || prefersReducedMotion()
+    if (snapIn) {
       stop()
       xState = { value: targetX, velocity: 0 }
       yState = { value: targetY, velocity: 0 }
       wState = { value: targetW, velocity: 0 }
       hState = { value: targetH, velocity: 0 }
       ready.value = true
+      visible.value = true
       moving.value = false
       publish(false)
       return
     }
 
+    visible.value = true
     if (!frame) {
       moving.value = true
       lastTime = 0
@@ -610,10 +898,37 @@ export function useSlidingGlassLens(
     }
   }
 
+  function onPointerOver(event: PointerEvent) {
+    if (!followHover || !hoverSelector || event.pointerType === 'touch' || isCoarsePointer())
+      return
+    const container = containerRef.value
+    const origin = (typeof event.composedPath === 'function' ? event.composedPath()[0] : event.target)
+    if (!container || !(origin instanceof Element))
+      return
+    const match = origin.closest<HTMLElement>(hoverSelector)
+    const next = match && container.contains(match) ? match : null
+    if (next === hoveredEl)
+      return
+    hoveredEl = next
+    hovered.value = Boolean(next)
+    update(false)
+  }
+
+  function onPointerLeave() {
+    if (!followHover)
+      return
+    hoveredEl = null
+    hovered.value = false
+    update(false)
+  }
+
   const stopWatch = watch(containerRef, (container, _, onCleanup) => {
+    hoveredEl = null
+    hovered.value = false
     if (!container) {
       stop()
       ready.value = false
+      visible.value = false
       return
     }
     const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => update(true)) : undefined
@@ -622,10 +937,18 @@ export function useSlidingGlassLens(
       ? new MutationObserver(() => update(false))
       : undefined
     mutations?.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-current', 'data-active'] })
+    if (followHover) {
+      container.addEventListener('pointerover', onPointerOver, { passive: true })
+      container.addEventListener('pointerleave', onPointerLeave, { passive: true })
+    }
     update(true)
     onCleanup(() => {
       resize?.disconnect()
       mutations?.disconnect()
+      if (followHover) {
+        container.removeEventListener('pointerover', onPointerOver)
+        container.removeEventListener('pointerleave', onPointerLeave)
+      }
     })
   }, { immediate: true, flush: 'post' })
 
@@ -634,5 +957,5 @@ export function useSlidingGlassLens(
     stop()
   })
 
-  return { style, ready, moving, update }
+  return { style, ready, visible, hovered, moving, update }
 }

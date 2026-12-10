@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 
-import { useGlassPressLight } from '~/composables/useGlassSpring'
+import { BASE_RIM_ANGLE, computeRimAngle, useGlassPressLight } from '~/composables/useGlassSpring'
 import { settings } from '~/logic'
 import type { GlassSceneLayer } from '~/utils/firefoxGlass'
 import { observeFirefoxGlass, supportsFirefoxGlass } from '~/utils/firefoxGlass'
@@ -28,10 +28,14 @@ const props = withDefaults(defineProps<{
   dispersion?: number
   saturate?: number
   interactive?: boolean
+  active?: boolean
+  clear?: boolean
 }>(), {
   variant: 'chrome',
   edges: 'all',
   interactive: false,
+  active: false,
+  clear: false,
 })
 
 const REST_LIGHT_X = 22
@@ -50,6 +54,7 @@ const offsetGroups = shallowRef<GlassOffsetGroup[]>([])
 const sceneRenderer = createGlassSceneRenderer(layers => sceneLayers.value = layers)
 const reduceTransparency = ref(false)
 const reduceMotion = ref(false)
+const coarsePointer = ref(false)
 const id = `bew-lens-${Math.random().toString(36).slice(2)}`
 
 const preset = computed(() => GLASS_VARIANTS[props.variant])
@@ -93,10 +98,15 @@ const lensFilterStyle = computed(() => {
   const sat = mode.value === 'firefox'
     ? Math.min(effectiveSaturate.value, 1.35)
     : effectiveSaturate.value
-  return `url(#${id}) saturate(${Number(sat.toFixed(2))})`
+  const brightness = props.active
+    ? (isDark.value ? 1.09 : 1.1)
+    : (isDark.value ? 1.04 : 1.06)
+  return `url(#${id}) saturate(${Number(sat.toFixed(2))}) brightness(${brightness})`
 })
 
 const pressLight = useGlassPressLight(parentRef, {
+  riseMs: 220,
+  fadeMs: 380,
   disabled: computed(() => !props.interactive || isOpaque.value || reduceMotion.value),
 })
 
@@ -104,10 +114,18 @@ let resizeObserver: ResizeObserver | undefined
 let themeObserver: MutationObserver | undefined
 let resizeFrame = 0
 let pointerFrame = 0
-let pointerX = REST_LIGHT_X
-let pointerY = REST_LIGHT_Y
-let appliedLightX = REST_LIGHT_X
-let appliedLightY = REST_LIGHT_Y
+let pointerLastTime = 0
+let pointerPressed = false
+let targetLightX = REST_LIGHT_X
+let targetLightY = REST_LIGHT_Y
+let targetRimAngle = BASE_RIM_ANGLE
+let targetHover = 0
+let targetPress = 0
+let currentLightX = REST_LIGHT_X
+let currentLightY = REST_LIGHT_Y
+let currentRimAngle = BASE_RIM_ANGLE
+let currentHover = 0
+let currentPress = 0
 const cleanups: (() => void)[] = []
 let stopScene: (() => void) | undefined
 
@@ -187,40 +205,201 @@ function queueResize() {
   resizeFrame = requestAnimationFrame(updateMap)
 }
 
-function updateHighlight() {
-  pointerFrame = 0
-  if (!surface.value)
+function clearPointerVars() {
+  const el = surface.value
+  if (!el)
     return
-  if (pointerX === appliedLightX && pointerY === appliedLightY)
-    return
-  appliedLightX = pointerX
-  appliedLightY = pointerY
-  surface.value.style.setProperty('--lens-light-x', `${pointerX}%`)
-  surface.value.style.setProperty('--lens-light-y', `${pointerY}%`)
+  el.style.removeProperty('--lens-light-x')
+  el.style.removeProperty('--lens-light-y')
+  el.style.removeProperty('--lens-rim-angle')
+  el.style.removeProperty('--lens-hover')
+  el.style.removeProperty('--lens-press')
 }
 
-function onPointerMove(event: PointerEvent) {
-  if (isOpaque.value || reduceMotion.value || event.pointerType === 'touch' || !surface.value)
+function detachWindowRelease() {
+  if (!pointerPressed || typeof window === 'undefined')
+    return
+  pointerPressed = false
+  window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
+}
+
+function stepHighlight(now: number) {
+  pointerFrame = 0
+  const el = surface.value
+  if (!el)
+    return
+  const dt = pointerLastTime ? clamp((now - pointerLastTime) / 1000, 0, 1 / 20) : 1 / 60
+  pointerLastTime = now
+  const blend = 1 - Math.exp(-16 * dt)
+
+  currentLightX += (targetLightX - currentLightX) * blend
+  currentLightY += (targetLightY - currentLightY) * blend
+  currentRimAngle += (targetRimAngle - currentRimAngle) * blend
+  currentHover += (targetHover - currentHover) * blend
+  currentPress += (targetPress - currentPress) * blend
+
+  const settled = Math.abs(targetLightX - currentLightX) < 0.15
+    && Math.abs(targetLightY - currentLightY) < 0.15
+    && Math.abs(targetRimAngle - currentRimAngle) < 0.15
+    && Math.abs(targetHover - currentHover) < 0.004
+    && Math.abs(targetPress - currentPress) < 0.004
+
+  if (settled) {
+    currentLightX = targetLightX
+    currentLightY = targetLightY
+    currentRimAngle = targetRimAngle
+    currentHover = targetHover
+    currentPress = targetPress
+    pointerLastTime = 0
+    if (targetHover === 0 && targetPress === 0 && targetRimAngle === BASE_RIM_ANGLE) {
+      clearPointerVars()
+      return
+    }
+  }
+
+  el.style.setProperty('--lens-light-x', `${(Math.round(currentLightX * 2) / 2).toFixed(1)}%`)
+  el.style.setProperty('--lens-light-y', `${(Math.round(currentLightY * 2) / 2).toFixed(1)}%`)
+  el.style.setProperty('--lens-rim-angle', `${(Math.round(currentRimAngle * 2) / 2).toFixed(1)}deg`)
+  el.style.setProperty('--lens-hover', clamp(currentHover, 0, 1).toFixed(3))
+  el.style.setProperty('--lens-press', clamp(currentPress, 0, 1).toFixed(3))
+
+  if (!settled)
+    pointerFrame = requestAnimationFrame(stepHighlight)
+}
+
+function scheduleHighlight() {
+  if (isOpaque.value || reduceMotion.value || coarsePointer.value) {
+    resetHighlight(true)
+    return
+  }
+  if (!pointerFrame) {
+    pointerLastTime = 0
+    pointerFrame = requestAnimationFrame(stepHighlight)
+  }
+}
+
+function aimHighlight(event: PointerEvent) {
+  if (!surface.value || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY))
     return
   const rect = surface.value.getBoundingClientRect()
   if (!rect.width || !rect.height)
     return
-  const rawX = clamp((event.clientX - rect.left) / rect.width * 100, 0, 100)
-  const rawY = clamp((event.clientY - rect.top) / rect.height * 100, 0, 100)
-  // Lean 40% toward cursor position quantized to 0.5% to mirror upstream studio lighting.
-  pointerX = Math.round((REST_LIGHT_X + (rawX - REST_LIGHT_X) * 0.4) * 2) / 2
-  pointerY = Math.round((REST_LIGHT_Y + (rawY - REST_LIGHT_Y) * 0.4) * 2) / 2
-  if (!pointerFrame)
-    pointerFrame = requestAnimationFrame(updateHighlight)
+  const rawX = clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100)
+  const rawY = clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100)
+  // Lean 40% toward cursor position quantized to 0.5 units to match upstream Fresnel tracking.
+  targetLightX = Math.round((REST_LIGHT_X + (rawX - REST_LIGHT_X) * 0.4) * 2) / 2
+  targetLightY = Math.round((REST_LIGHT_Y + (rawY - REST_LIGHT_Y) * 0.4) * 2) / 2
+  targetRimAngle = computeRimAngle(rawX, rawY)
 }
 
-function resetHighlight() {
-  pointerX = REST_LIGHT_X
-  pointerY = REST_LIGHT_Y
-  if (pointerFrame)
-    cancelAnimationFrame(pointerFrame)
-  updateHighlight()
+function canTrackPointer(event: PointerEvent): boolean {
+  return props.interactive && !isOpaque.value && !reduceMotion.value && !coarsePointer.value && event.pointerType !== 'touch'
 }
+
+function onPointerEnter(event: PointerEvent) {
+  if (!canTrackPointer(event))
+    return
+  targetHover = 1
+  aimHighlight(event)
+  scheduleHighlight()
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (!canTrackPointer(event))
+    return
+  targetHover = 1
+  aimHighlight(event)
+  scheduleHighlight()
+}
+
+function onPointerDown(event: PointerEvent) {
+  if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse')
+    return
+  if (!canTrackPointer(event))
+    return
+  targetPress = 1
+  aimHighlight(event)
+  if (!pointerPressed && typeof window !== 'undefined') {
+    pointerPressed = true
+    window.addEventListener('pointerup', onPointerUp, { passive: true })
+    window.addEventListener('pointercancel', onPointerUp, { passive: true })
+  }
+  scheduleHighlight()
+}
+
+function onPointerUp() {
+  detachWindowRelease()
+  if (targetPress === 0 && currentPress === 0)
+    return
+  targetPress = 0
+  if (targetHover === 0) {
+    targetLightX = REST_LIGHT_X
+    targetLightY = REST_LIGHT_Y
+    targetRimAngle = BASE_RIM_ANGLE
+  }
+  scheduleHighlight()
+}
+
+function onPointerLeave() {
+  targetHover = 0
+  if (!pointerPressed) {
+    targetLightX = REST_LIGHT_X
+    targetLightY = REST_LIGHT_Y
+    targetRimAngle = BASE_RIM_ANGLE
+  }
+  scheduleHighlight()
+}
+
+function resetHighlight(immediate = false) {
+  detachWindowRelease()
+  targetLightX = REST_LIGHT_X
+  targetLightY = REST_LIGHT_Y
+  targetRimAngle = BASE_RIM_ANGLE
+  targetHover = 0
+  targetPress = 0
+  if (pointerFrame) {
+    cancelAnimationFrame(pointerFrame)
+    pointerFrame = 0
+  }
+  pointerLastTime = 0
+  if (immediate || !props.interactive || isOpaque.value || reduceMotion.value || coarsePointer.value) {
+    currentLightX = REST_LIGHT_X
+    currentLightY = REST_LIGHT_Y
+    currentRimAngle = BASE_RIM_ANGLE
+    currentHover = 0
+    currentPress = 0
+    clearPointerVars()
+    return
+  }
+  pointerFrame = requestAnimationFrame(stepHighlight)
+}
+
+watch(
+  [parentRef, () => props.interactive],
+  ([parent, isInteractive], _, onCleanup) => {
+    if (!parent || !isInteractive) {
+      resetHighlight(true)
+      return
+    }
+    parent.addEventListener('pointerenter', onPointerEnter, { passive: true })
+    parent.addEventListener('pointermove', onPointerMove, { passive: true })
+    parent.addEventListener('pointerleave', onPointerLeave, { passive: true })
+    parent.addEventListener('pointerdown', onPointerDown, { passive: true })
+    parent.addEventListener('pointerup', onPointerUp, { passive: true })
+    parent.addEventListener('pointercancel', onPointerUp, { passive: true })
+    onCleanup(() => {
+      detachWindowRelease()
+      parent.removeEventListener('pointerenter', onPointerEnter)
+      parent.removeEventListener('pointermove', onPointerMove)
+      parent.removeEventListener('pointerleave', onPointerLeave)
+      parent.removeEventListener('pointerdown', onPointerDown)
+      parent.removeEventListener('pointerup', onPointerUp)
+      parent.removeEventListener('pointercancel', onPointerUp)
+    })
+  },
+  { flush: 'post' },
+)
 
 watch([enabled, mode], ([value]) => {
   queueResize()
@@ -258,11 +437,13 @@ onMounted(() => {
   for (const [query, state] of [
     ['(prefers-reduced-transparency: reduce)', reduceTransparency],
     ['(prefers-reduced-motion: reduce)', reduceMotion],
+    ['(pointer: coarse)', coarsePointer],
   ] as const) {
     const media = matchMedia(query)
     const update = () => {
       state.value = media.matches
-      resetHighlight()
+      if (state.value)
+        resetHighlight(true)
     }
     update()
     media.addEventListener('change', update)
@@ -288,8 +469,6 @@ onMounted(() => {
   }
 
   parentRef.value = element?.parentElement || null
-  parentRef.value?.addEventListener('pointermove', onPointerMove, { passive: true })
-  parentRef.value?.addEventListener('pointerleave', resetHighlight, { passive: true })
   resizeObserver = new ResizeObserver(queueResize)
   if (element)
     resizeObserver.observe(element)
@@ -298,14 +477,13 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopScene?.()
+  detachWindowRelease()
   resizeObserver?.disconnect()
   themeObserver?.disconnect()
   if (resizeFrame)
     cancelAnimationFrame(resizeFrame)
   if (pointerFrame)
     cancelAnimationFrame(pointerFrame)
-  parentRef.value?.removeEventListener('pointermove', onPointerMove)
-  parentRef.value?.removeEventListener('pointerleave', resetHighlight)
   parentRef.value = null
   cleanups.forEach(cleanup => cleanup())
 })
@@ -321,6 +499,8 @@ onBeforeUnmount(() => {
       'is-opaque': isOpaque,
       'is-bottom-edge': edges === 'bottom',
       'is-dark': isDark,
+      'is-active': props.active,
+      'is-clear': props.clear,
     }"
     :data-refraction="refracting ? mode : 'fallback'"
     :data-glass-variant="variant"
@@ -603,6 +783,7 @@ onBeforeUnmount(() => {
       :style="{ backgroundImage: `url(&quot;${shadingUrl}&quot;)` }"
     />
     <span class="lens-rim" />
+    <span v-if="!isOpaque && (interactive || props.active)" class="lens-glint" />
     <span
       v-if="interactive && !isOpaque"
       class="lens-press-light"
@@ -615,7 +796,7 @@ onBeforeUnmount(() => {
 .bew-liquid-glass {
   --_variant-tint: var(--bew-lens-tint-chrome);
   --_variant-frost: var(--bew-filter-glass-1);
-  --_press-peak: 0.28;
+  --_press-peak: 0.38;
 
   position: absolute;
   inset: 0;
@@ -625,11 +806,12 @@ onBeforeUnmount(() => {
   box-shadow: var(--bew-shadow-2);
 
   &.is-dark {
-    --_press-peak: 0.16;
+    --_press-peak: 0.26;
   }
 
   &[data-glass-variant="control"] {
     --_variant-tint: var(--bew-lens-tint-control);
+    box-shadow: var(--bew-shadow-1);
   }
 
   &[data-glass-variant="lens"] {
@@ -653,6 +835,14 @@ onBeforeUnmount(() => {
     box-shadow: var(--bew-shadow-4);
   }
 
+  &.is-clear {
+    --_variant-tint: rgb(255 255 255 / 3%);
+
+    &.is-dark {
+      --_variant-tint: rgb(255 255 255 / 2%);
+    }
+  }
+
   .lens-definitions {
     position: absolute;
     width: 0;
@@ -663,6 +853,7 @@ onBeforeUnmount(() => {
   .lens-backdrop,
   .lens-shading,
   .lens-rim,
+  .lens-glint,
   .lens-press-light,
   .lens-scene-clip,
   .lens-scene,
@@ -699,16 +890,17 @@ onBeforeUnmount(() => {
     background-repeat: no-repeat;
   }
 
-  // Border-only cursor-leaning specular sheen + faint warm bottom caustic echo.
+  // Border-only rotating diagonal Fresnel rim + cursor-leaning spotlight + caustic bounce.
   .lens-rim {
     box-sizing: border-box;
-    padding: 1.15px;
+    padding: 1.3px;
     background: radial-gradient(
-        circle 160px at var(--lens-light-x, 22%) var(--lens-light-y, 8%),
-        rgb(255 255 255 / 62%),
-        rgb(255 255 255 / 12%) 46%,
-        transparent 76%
+        circle 170px at var(--lens-light-x, 22%) var(--lens-light-y, 8%),
+        rgb(255 255 255 / 78%),
+        rgb(220 246 255 / 22%) 44%,
+        transparent 74%
       ),
+      linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops)),
       linear-gradient(180deg, transparent 74%, var(--bew-glass-caustic) 100%);
     -webkit-mask:
       linear-gradient(#000 0 0) content-box,
@@ -722,22 +914,56 @@ onBeforeUnmount(() => {
 
   &.is-dark .lens-rim {
     background: radial-gradient(
-        circle 160px at var(--lens-light-x, 22%) var(--lens-light-y, 8%),
-        rgb(255 255 255 / 38%),
-        rgb(255 255 255 / 8%) 46%,
-        transparent 76%
+        circle 170px at var(--lens-light-x, 22%) var(--lens-light-y, 8%),
+        rgb(255 255 255 / 58%),
+        rgb(198 238 255 / 16%) 44%,
+        transparent 74%
       ),
+      linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops)),
       linear-gradient(180deg, transparent 76%, var(--bew-glass-caustic) 100%);
+  }
+
+  .lens-glint {
+    background: radial-gradient(
+      ellipse 120% 90% at var(--lens-light-x, 22%) var(--lens-light-y, 8%),
+      rgb(255 255 255 / 20%),
+      rgb(224 248 255 / 6%) 46%,
+      transparent 76%
+    );
+    opacity: calc(var(--lens-hover, 0) * 0.72 + var(--lens-press, 0) * 0.28);
+  }
+
+  &.is-dark .lens-glint {
+    background: radial-gradient(
+      ellipse 120% 90% at var(--lens-light-x, 22%) var(--lens-light-y, 8%),
+      rgb(238 250 255 / 14%),
+      rgb(196 238 255 / 4%) 46%,
+      transparent 76%
+    );
+  }
+
+  &.is-active {
+    .lens-shading {
+      filter: brightness(1.16) contrast(1.06);
+    }
+
+    .lens-glint {
+      opacity: max(0.55, calc(var(--lens-hover, 0) * 0.72 + var(--lens-press, 0) * 0.28));
+    }
   }
 
   &.is-bottom-edge {
     box-shadow: var(--bew-shadow-1);
 
+    &[data-glass-variant="chrome"]:not(.is-clear) {
+      --_variant-tint: var(--bew-lens-tint-chrome-bottom);
+    }
+
     .lens-rim {
-      padding: 0 0 1.25px;
+      padding: 0 0 1.35px;
       background: radial-gradient(
-          ellipse 220px 16px at var(--lens-light-x, 50%) 100%,
-          rgb(255 255 255 / 48%),
+          ellipse 240px 18px at var(--lens-light-x, 50%) 100%,
+          rgb(255 255 255 / 64%),
           transparent 75%
         ),
         linear-gradient(90deg, transparent, var(--bew-glass-caustic) 50%, transparent);

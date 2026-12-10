@@ -44,7 +44,7 @@ export interface GlassShadingOptions {
   variant?: GlassVariant
 }
 
-const MAX_CACHE_ENTRIES = 48
+export const MAX_CACHE_ENTRIES = 96
 
 function lruGet<K, V>(cache: Map<K, V>, key: K): V | undefined {
   const value = cache.get(key)
@@ -130,7 +130,6 @@ export function createGlassShadingMap(
 
   for (let y = 0; y < mapHeight; y++) {
     const py = (y + 0.5) * height / mapHeight - halfH
-    const nyBox = halfH > 0 ? py / halfH : 0
     for (let x = 0; x < mapWidth; x++) {
       const px = (x + 0.5) * width / mapWidth - halfW
       const distance = surfaceDistance(px, py, halfW, halfH, radius, edges)
@@ -139,6 +138,10 @@ export function createGlassShadingMap(
 
       const inset = -distance
       const u = clamp(inset / bevel, 0, 1)
+      // Keep the flat interior crystal clear (alpha 0) with zero milky film across text.
+      if (u >= 1 && inset > pxSize * 3.5)
+        continue
+
       let outR = 0
       let outG = 0
       let outB = 0
@@ -158,75 +161,78 @@ export function createGlassShadingMap(
         outA = nextA
       }
 
-      // Soft upper crown reflection across the top dome (skipped for bottom-only edge bars).
-      if (edges === 'all' && nyBox < 0) {
-        const topDome = smoothstep(0, -1, nyBox) ** 1.45 * smoothstep(0, Math.max(2, pxSize * 2), inset)
-        const domeAlpha = (isDark ? 0.085 : 0.21) * topDome * depthScale * (variant === 'modal' ? 0.6 : 1)
-        over(255, 255, 255, domeAlpha)
+      const way = smoothedGradient(px, py, halfW, halfH, radius, bevel, edges)
+      const { nz } = bevelHeightAndNormal(distance, way.x, way.y, bevel, height)
+      const up = Math.max(0, -way.y)
+      const down = Math.max(0, way.y)
+      const side = way.x * way.x
+
+      // Crisp narrow refractive dark contour right inside the curved bevel wall.
+      const contour = Math.exp(-(((u - 0.28) / 0.15) ** 2))
+      const undercut = smoothstep(0.03, 0.11, u) * (1 - smoothstep(0.12, 0.24, u))
+      const wallWeight = edges === 'bottom'
+        ? 0.56
+        : 0.42 + 0.34 * up + 0.46 * side + 0.18 * down
+      if (isDark)
+        over(0, 5, 14, (0.34 * contour + 0.18 * undercut) * wallWeight * depthScale)
+      else
+        over(12, 20, 36, (0.17 * contour + 0.095 * undercut) * wallWeight * depthScale)
+
+      // Tight jewel-like upper crown meniscus & cool-aqua caustic bounce hugging the top lip.
+      if (edges === 'all' && up > 0) {
+        const crownLip = smoothstep(0.02, 0.1, u) * (1 - smoothstep(0.14, 0.38, u))
+        const aquaBounce = smoothstep(0.14, 0.34, u) * (1 - smoothstep(0.42, 0.82, u))
+        over(205, 244, 255, aquaBounce * (up ** 1.35) * (isDark ? 0.12 : 0.18) * depthScale)
+        over(244, 252, 255, crownLip * (up ** 1.45) * (isDark ? 0.28 : 0.46) * depthScale)
       }
 
-      if (u < 1 || inset <= pxSize * 3) {
-        const way = smoothedGradient(px, py, halfW, halfH, radius, bevel, edges)
-        const { nz } = bevelHeightAndNormal(distance, way.x, way.y, bevel, height)
-
-        // Inner sculpted refraction groove creates visible molded glass wall thickness.
-        const ring = Math.exp(-(((u - 0.42) / 0.23) ** 2))
-        const innerBand = smoothstep(0.03, 0.16, u) * (1 - smoothstep(0.16, 0.34, u))
-        const shoulder = edges === 'bottom'
-          ? 0.52
-          : 0.46 + 0.36 * Math.max(0, -way.y) + 0.34 * (way.x * way.x)
-        if (isDark)
-          over(0, 4, 12, (0.28 * ring + 0.13 * innerBand) * shoulder * depthScale)
-        else
-          over(16, 22, 34, (0.14 * ring + 0.062 * innerBand) * shoulder * depthScale)
-
-        // Bright inner shoulder counter-arc framing the groove (stronger on curved capsule sides).
-        const shoulderArc = smoothstep(0.01, 0.11, u) * (1 - smoothstep(0.12, 0.3, u))
-        if (edges === 'all') {
-          const sideBias = 0.22 + 0.68 * (way.x * way.x) + 0.36 * Math.max(0, -way.y)
-          over(255, 255, 255, (isDark ? 0.13 : 0.28) * shoulderArc * sideBias * depthScale)
-        }
-        else {
-          over(255, 255, 255, (isDark ? 0.08 : 0.18) * shoulderArc)
-        }
-
-        // Warm bottom caustic echo (#ffebdb).
-        const causticBand = smoothstep(0.04, 0.24, u) * (1 - smoothstep(0.32, 0.86, u))
-        const down = Math.max(0, way.y)
-        if (down > 0 && causticBand > 0) {
-          const causticAlpha = causticBand * (down ** 1.4) * (edges === 'bottom' ? (isDark ? 0.09 : 0.16) : (isDark ? 0.15 : 0.24) * depthScale)
-          over(255, 235, 219, causticAlpha)
-        }
-
-        // Grazing-angle Fresnel glint near the outer slope.
-        const fresnel = ((1 - nz) ** 6) * (1 - smoothstep(0.24, 0.7, u))
-        over(255, 255, 255, fresnel * (isDark ? 0.18 : 0.24))
-
-        // Crisp ~1.22px diagonal Glisse specular rim blended with directional studio shoulders.
-        if (edges === 'all') {
-          const toLight = Math.abs(way.x + way.y) * Math.SQRT1_2
-          const studio = 0.44 * (way.x * way.x) + 0.3 * Math.max(0, -way.y) + 0.16 * down
-          const diagonalBias = way.x + way.y < 0 ? 1.16 : 0.88
-          const rimWidth = Math.max(1.22, pxSize * 1.15) * (0.9 + 0.3 * toLight)
-          const rimCenter = rimWidth * 0.82
-          const rimProfile = Math.exp(-(((inset - rimCenter) / (rimWidth * 0.56)) ** 2))
-          const intensity = clamp(0.7 * (toLight ** 1.5) * diagonalBias + 0.38 * studio, 0.14, 1)
-          over(255, 255, 255, rimProfile * intensity * (isDark ? 0.68 : 0.94))
-        }
-        else {
-          const rimWidth = Math.max(1.22, pxSize * 1.15)
-          const rimCenter = rimWidth * 0.85
-          const rimProfile = Math.exp(-(((inset - rimCenter) / (rimWidth * 0.58)) ** 2))
-          over(255, 255, 255, rimProfile * (isDark ? 0.38 : 0.78))
-        }
-
-        // Fine outer containment hairline keeps light pills legible on pure white pages.
-        const outerLine = 1 - smoothstep(0, Math.max(0.95, pxSize), inset)
-        if (isDark)
-          over(0, 0, 0, outerLine * (edges === 'bottom' ? 0.24 : 0.3))
-        else
-          over(15, 23, 42, outerLine * (edges === 'bottom' ? 0.11 : 0.14))
+      // Bright inner shoulder counter-arc framing curved left/right capsule caps.
+      const shoulderArc = smoothstep(0.01, 0.09, u) * (1 - smoothstep(0.1, 0.25, u))
+      if (edges === 'all') {
+        const sideBias = 0.16 + 0.82 * side + 0.26 * up
+        over(255, 255, 255, (isDark ? 0.2 : 0.34) * shoulderArc * sideBias * depthScale)
       }
+      else {
+        over(255, 255, 255, (isDark ? 0.14 : 0.26) * shoulderArc)
+      }
+
+      // Sunlit warm lower caustic arc (#ffebdb) inside the bottom meniscus.
+      if (down > 0) {
+        const causticBand = smoothstep(0.04, 0.22, u) * (1 - smoothstep(0.32, 0.84, u))
+        const causticAlpha = causticBand * (down ** 1.3)
+          * (edges === 'bottom' ? (isDark ? 0.15 : 0.24) : (isDark ? 0.22 : 0.32) * depthScale)
+        over(255, 235, 219, causticAlpha)
+      }
+
+      // Grazing-angle Fresnel highlight ((1 - nz)^5) sharpening outer liquid curvature.
+      const fresnel = ((1 - nz) ** 5) * (1 - smoothstep(0.22, 0.68, u))
+      over(255, 255, 255, fresnel * (isDark ? 0.28 : 0.36))
+
+      // Razor-clean 1.35px diagonal Fresnel rim weighted on the 135deg / 315deg axis.
+      if (edges === 'all') {
+        const toLight = clamp(Math.abs(way.x + way.y) * Math.SQRT1_2, 0, 1)
+        const studio = 0.48 * side + 0.32 * up + 0.18 * down
+        const diagonalBias = way.x + way.y < 0 ? 1.18 : 0.9
+        const rimWidth = Math.max(1.35, pxSize * 1.15) * (0.88 + 0.34 * toLight)
+        const rimCenter = rimWidth * 0.78
+        const rimProfile = Math.exp(-(((inset - rimCenter) / (rimWidth * 0.52)) ** 2))
+        const intensity = clamp(0.74 * (toLight ** 1.45) * diagonalBias + 0.36 * studio, 0.16, 1)
+        const tintWarm = way.x + way.y > 0.35 ? 1 : 0
+        over(255, tintWarm ? 245 : 255, tintWarm ? 236 : 255, rimProfile * intensity * (isDark ? 0.82 : 0.98))
+      }
+      else {
+        const rimWidth = Math.max(1.35, pxSize * 1.15)
+        const rimCenter = rimWidth * 0.8
+        const rimProfile = Math.exp(-(((inset - rimCenter) / (rimWidth * 0.54)) ** 2))
+        over(255, 255, 255, rimProfile * (isDark ? 0.56 : 0.88))
+      }
+
+      // Fine outer containment hairline separates crystal glass over bright or jet-black scenes.
+      const outerLine = 1 - smoothstep(0, Math.max(0.85, pxSize * 0.9), inset)
+      if (isDark)
+        over(0, 0, 0, outerLine * (edges === 'bottom' ? 0.28 : 0.36))
+      else
+        over(12, 20, 38, outerLine * (edges === 'bottom' ? 0.12 : 0.16))
 
       if (outA > 0.001) {
         const offset = (y * mapWidth + x) * 4

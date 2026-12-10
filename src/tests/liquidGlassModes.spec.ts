@@ -122,7 +122,7 @@ describe('retained liquid glass renderers', () => {
     expect(glassLensDataUrl).toHaveBeenCalledWith(300, 100, 24, {
       curved: true,
       bendMode: 'bezel',
-      bevel: 22,
+      bevel: 24,
       edges: 'all',
     })
     expect(glass().querySelector('canvas, .lens-webgl')).toBeNull()
@@ -195,7 +195,7 @@ describe('retained liquid glass renderers', () => {
     expect(glassLensDataUrl).toHaveBeenCalledWith(300, 100, 24, {
       curved: false,
       bendMode: 'bezel',
-      bevel: 22,
+      bevel: 24,
       edges: 'all',
     })
     props.value.reduced = true
@@ -206,25 +206,42 @@ describe('retained liquid glass renderers', () => {
     expect(observeFirefoxGlass).not.toHaveBeenCalled()
   })
 
-  it('applies variant presets, achromatic single-pass filters, explicit overrides, bottom edges, interactive light, and dark sync', async () => {
+  it('applies variant presets, explicit overrides, bottom edges, active/clear props, rotating interactive Fresnel rim, and dark sync', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Chrome/140.0')
     vi.mocked(supportsFirefoxGlass).mockReturnValue(false)
-    const { props } = await mountGlass({ variant: 'modal', interactive: true })
+    const { props } = await mountGlass({ variant: 'modal', interactive: true, active: true, clear: true })
     expect(glass().dataset.glassVariant).toBe('modal')
-    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(1)
-    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('26')
-    expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('12')
+    expect(glass().classList.contains('is-active')).toBe(true)
+    expect(glass().classList.contains('is-clear')).toBe(true)
+    expect(glass().style.getPropertyValue('--lens-filter')).toContain('brightness(1.1)')
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(3)
+    expect(glass().querySelector('feDisplacementMap:nth-of-type(2)')?.getAttribute('scale')).toBe('48')
+    expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('3.2')
     expect(glass().querySelector('.lens-press-light')).not.toBeNull()
     expect(glassShadingDataUrl).toHaveBeenLastCalledWith(300, 100, 24, expect.objectContaining({ theme: 'light', variant: 'modal' }))
 
+    // Interactive pointer tracking rotates --lens-rim-angle and lifts --lens-hover / --lens-press.
+    vi.spyOn(glass(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 100))
+    const parent = glass().parentElement!
+    parent.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse', clientX: 290, clientY: 10 }))
+    parent.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType: 'mouse', button: 0, clientX: 290, clientY: 10 }))
+    await settle()
+    expect(Number.parseFloat(glass().style.getPropertyValue('--lens-rim-angle'))).toBeGreaterThan(135)
+    expect(Number.parseFloat(glass().style.getPropertyValue('--lens-hover'))).toBeGreaterThan(0)
+    expect(Number.parseFloat(glass().style.getPropertyValue('--lens-press'))).toBeGreaterThan(0)
+
     props.value.strength = 19
     props.value.frost = 4
+    props.value.dispersion = 0
     props.value.edges = 'bottom'
+    props.value.active = false
     document.documentElement.classList.add('dark')
     await settle()
     expect(glass().classList.contains('is-bottom-edge')).toBe(true)
+    expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(1)
     expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('19')
     expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('4')
+    expect(glass().style.getPropertyValue('--lens-filter')).toContain('brightness(1.04)')
     expect(glassLensDataUrl).toHaveBeenLastCalledWith(300, 100, 0, expect.objectContaining({ edges: 'bottom' }))
     expect(glassShadingDataUrl).toHaveBeenLastCalledWith(300, 100, 0, expect.objectContaining({ theme: 'dark', edges: 'bottom' }))
   })
@@ -234,7 +251,7 @@ describe('retained liquid glass renderers', () => {
     props.value.reduced = true
     await settle()
     expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(1)
-    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('13')
+    expect(glass().querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('26')
     props.value.disabled = true
     await settle()
     expect(glass().classList.contains('is-opaque')).toBe(true)

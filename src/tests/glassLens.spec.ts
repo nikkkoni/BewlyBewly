@@ -6,6 +6,7 @@ import {
   createGlassShadingMap,
   glassLensDataUrl,
   glassShadingDataUrl,
+  MAX_CACHE_ENTRIES,
 } from '../utils/glassLens'
 
 afterEach(() => {
@@ -68,26 +69,42 @@ describe('glass lens geometry', () => {
     expect(() => createGlassLensMap(Number.NaN, 10, 2)).toThrow(RangeError)
   })
 
+  it('supersamples compact pills and droplet thumbs at 2x with symmetric neutral centers', () => {
+    const pill = createGlassLensMap(88, 36, 18, { bendMode: 'edge', bevel: 14 })
+    expect(pill.width).toBe(176)
+    expect(pill.height).toBe(72)
+    const center = (36 * pill.width + 88) * 4
+    expect(Array.from(pill.pixels.slice(center, center + 4))).toEqual([128, 128, 128, 255])
+    expect(pill.pixels[36 * pill.width * 4] + pill.pixels[(36 * pill.width + pill.width - 1) * 4]).toBe(256)
+
+    const thumb = createGlassShadingMap(32, 32, 16, { theme: 'light', variant: 'lens' })
+    expect(thumb.width).toBe(64)
+    expect(thumb.height).toBe(64)
+  })
+
   it('renders transparent reading interior and distinct light/dark molded bevel shading', () => {
-    const light = createGlassShadingMap(220, 60, 30, { theme: 'light', variant: 'control' })
-    const dark = createGlassShadingMap(220, 60, 30, { theme: 'dark', variant: 'control' })
+    const light = createGlassShadingMap(220, 80, 30, { theme: 'light', variant: 'control' })
+    const dark = createGlassShadingMap(220, 80, 30, { theme: 'dark', variant: 'control' })
     const bottomOnly = createGlassShadingMap(400, 64, 0, { theme: 'dark', edges: 'bottom', variant: 'chrome' })
     const alpha = (map: typeof light, x: number, y: number) => map.pixels[(y * map.width + x) * 4 + 3]
 
-    // Outside corner stays fully transparent; lower interior center remains unobscured.
+    // Outside corner and both upper/lower flat interior centers stay completely transparent (alpha 0).
     expect(alpha(light, 0, 0)).toBe(0)
-    expect(alpha(light, 110, 40)).toBe(0)
-    expect(alpha(dark, 110, 40)).toBe(0)
+    expect(alpha(light, 110, 32)).toBe(0)
+    expect(alpha(light, 110, 48)).toBe(0)
+    expect(alpha(dark, 110, 32)).toBe(0)
+    expect(alpha(dark, 110, 48)).toBe(0)
     // Outer specular rim draws visible molding in both themes.
-    expect(alpha(light, 1, 30)).toBeGreaterThan(80)
-    expect(alpha(dark, 1, 30)).toBeGreaterThan(60)
+    expect(alpha(light, 1, 40)).toBeGreaterThan(80)
+    expect(alpha(dark, 1, 40)).toBeGreaterThan(60)
     // Bottom-only mode avoids painting side or top seams.
     expect(alpha(bottomOnly, 0, 20)).toBe(0)
     expect(alpha(bottomOnly, 200, 0)).toBe(0)
     expect(alpha(bottomOnly, 200, 62)).toBeGreaterThan(40)
   })
 
-  it('evicts least-recently-used data URLs beyond 48 entries and quantizes panels over 64px', () => {
+  it('evicts least-recently-used data URLs beyond 96 entries and quantizes panels over 64px', () => {
+    expect(MAX_CACHE_ENTRIES).toBe(96)
     let generated = 0
     const mockCtx = {
       createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
@@ -101,21 +118,34 @@ describe('glass lens geometry', () => {
     const b = glassLensDataUrl(203, 99, 20)
     expect(a).toBe(b)
 
-    // Pills <= 64px tall remain pixel-exact.
-    const pillA = glassLensDataUrl(120, 40, 20)
-    const pillB = glassLensDataUrl(121, 40, 20)
+    // Pills <= 64px tall remain pixel-exact (including 2x supersampled small pills).
+    const pillA = glassLensDataUrl(96, 36, 18)
+    const pillB = glassLensDataUrl(97, 36, 18)
     expect(pillA).not.toBe(pillB)
+    expect(glassLensDataUrl(96, 36, 18)).toBe(pillA)
 
-    // Fill cache past 48 while touching entry 0 so entry 1 is evicted instead of entry 0.
+    // Fill shading cache past 96 while touching entry 0 so entry 1 is evicted instead of entry 0.
     clearGlassLensCaches()
     generated = 0
     const first = glassShadingDataUrl(100, 40, 16, { theme: 'dark' })
     const second = glassShadingDataUrl(101, 40, 16, { theme: 'dark' })
-    for (let i = 2; i < 48; i++)
+    for (let i = 2; i < 96; i++)
       glassShadingDataUrl(100 + i, 40, 16, { theme: 'dark' })
     expect(glassShadingDataUrl(100, 40, 16, { theme: 'dark' })).toBe(first)
-    glassShadingDataUrl(300, 40, 16, { theme: 'dark' })
+    glassShadingDataUrl(400, 40, 16, { theme: 'dark' })
     expect(glassShadingDataUrl(100, 40, 16, { theme: 'dark' })).toBe(first)
     expect(glassShadingDataUrl(101, 40, 16, { theme: 'dark' })).not.toBe(second)
+
+    // Fill lens cache past 96 with the same LRU order check.
+    clearGlassLensCaches()
+    generated = 0
+    const firstLens = glassLensDataUrl(100, 40, 16)
+    const secondLens = glassLensDataUrl(101, 40, 16)
+    for (let i = 2; i < 96; i++)
+      glassLensDataUrl(100 + i, 40, 16)
+    expect(glassLensDataUrl(100, 40, 16)).toBe(firstLens)
+    glassLensDataUrl(400, 40, 16)
+    expect(glassLensDataUrl(100, 40, 16)).toBe(firstLens)
+    expect(glassLensDataUrl(101, 40, 16)).not.toBe(secondLens)
   })
 })

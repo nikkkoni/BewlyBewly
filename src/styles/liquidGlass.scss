@@ -7,88 +7,98 @@
   --bew-radius: 16px;
   --bew-content-opacity: 0.64;
 
-  // Per-variant refraction backdrop tints (--bew-lens-tint intentionally left
+  // Per-variant crystal-clear refraction backdrop tints (--bew-lens-tint is left
   // unset at root so variants pick defaults while caller overrides still win).
-  --bew-lens-tint-chrome: rgb(255 255 255 / 32%);
-  --bew-lens-tint-control: rgb(255 255 255 / 28%);
-  --bew-lens-tint-lens: rgb(255 255 255 / 66%);
-  --bew-lens-tint-search: rgb(255 255 255 / 58%);
-  --bew-lens-tint-popover: rgb(255 255 255 / 66%);
-  --bew-lens-tint-modal: rgb(255 255 255 / 78%);
-  --bew-lens-panel-tint: rgb(255 255 255 / 56%);
+  --bew-lens-tint-chrome: rgb(255 255 255 / 14%);
+  --bew-lens-tint-chrome-bottom: rgb(255 255 255 / 22%);
+  --bew-lens-tint-control: rgb(255 255 255 / 12%);
+  --bew-lens-tint-lens: rgb(255 255 255 / 16%);
+  --bew-lens-tint-search: rgb(255 255 255 / 20%);
+  --bew-lens-tint-popover: rgb(255 255 255 / 26%);
+  --bew-lens-tint-modal: rgb(255 255 255 / 34%);
+  --bew-lens-panel-tint: rgb(255 255 255 / 26%);
   --bew-glass-solid-fill: color-mix(in srgb, var(--bew-content-solid) 96%, transparent);
 
   // Tier 2 / fallback backdrop filters
-  --bew-filter-glass-1: blur(11px) saturate(152%);
-  --bew-filter-glass-2: blur(16px) saturate(150%);
-  --bew-filter-glass-badge: blur(8px) saturate(135%);
+  --bew-filter-glass-1: blur(3.5px) saturate(185%) brightness(1.05);
+  --bew-filter-glass-2: blur(5.5px) saturate(180%) brightness(1.04);
+  --bew-filter-glass-badge: blur(4px) saturate(155%);
+  --bew-glass-text-shadow: 0 1px 1px rgb(255 255 255 / 48%);
 
-  // Specular edge, caustic & sculpted bevel shading tokens
-  --bew-glass-border: rgb(15 23 42 / 12%);
-  --bew-glass-rim-gradient: linear-gradient(
-    135deg,
-    rgb(255 255 255 / 92%) 0%,
-    rgb(255 255 255 / 26%) 30%,
-    rgb(255 255 255 / 8%) 48%,
-    rgb(255 255 255 / 20%) 72%,
-    rgb(255 255 255 / 76%) 100%
-  );
-  --bew-glass-rim-subtle: linear-gradient(
-    135deg,
-    rgb(255 255 255 / 62%) 0%,
-    rgb(255 255 255 / 8%) 44%,
-    rgb(255 255 255 / 8%) 60%,
-    rgb(255 255 255 / 44%) 100%
-  );
-  --bew-glass-caustic: rgb(255 235 219 / 36%);
-  --bew-glass-inner-ring: inset 0 1px 0.5px rgb(255 255 255 / 88%), inset 0 3px 8px -4px rgb(255 255 255 / 62%),
-    inset 0 0 0 2.25px rgb(15 23 42 / 5.5%), inset 0 -1.5px 3px -0.5px var(--bew-glass-caustic);
+  // Specular edge, caustic & sculpted bevel shading tokens (stops kept separate so
+  // rules recompute linear-gradient() against each descendant's --lens-rim-angle).
+  --bew-glass-border: rgb(15 23 42 / 14%);
+  --bew-glass-rim-stops: rgb(255 255 255 / 98%) 0%, rgb(222 248 255 / 54%) 18%, rgb(255 255 255 / 6%) 40%,
+    rgb(255 255 255 / 3%) 56%, rgb(255 235 219 / 46%) 80%, rgb(255 248 240 / 92%) 100%;
+  --bew-glass-rim-gradient: linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops));
+  --bew-glass-rim-subtle-stops: rgb(255 255 255 / 72%) 0%, rgb(255 255 255 / 8%) 42%, rgb(255 255 255 / 6%) 60%,
+    rgb(255 242 230 / 54%) 100%;
+  --bew-glass-rim-subtle: linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-subtle-stops));
+  --bew-glass-caustic: rgb(255 235 219 / 48%);
+  --bew-glass-inner-ring: inset 0 1px 0.5px rgb(255 255 255 / 94%), inset 0 2px 6px -3px rgb(226 248 255 / 66%),
+    inset 0 0 0 1.75px rgb(15 23 42 / 7%), inset 0 -1.5px 3px -0.5px var(--bew-glass-caustic);
   --bew-glass-sheen: linear-gradient(
     180deg,
-    rgb(255 255 255 / 48%) 0%,
-    rgb(255 255 255 / 12%) 46%,
-    rgb(255 255 255 / 2%) 68%,
-    rgb(255 235 219 / 14%) 100%
+    rgb(248 253 255 / 40%) 0%,
+    rgb(255 255 255 / 9%) 18%,
+    transparent 44%,
+    transparent 78%,
+    rgb(255 235 219 / 20%) 100%
   );
   --bew-glass-rim: linear-gradient(
-    145deg,
-    rgb(255 255 255 / 50%),
+    var(--lens-rim-angle, 135deg),
+    rgb(255 255 255 / 62%),
     transparent 38%,
     transparent 68%,
-    rgb(255 235 219 / 18%)
+    rgb(255 235 219 / 26%)
   );
   --bew-glass-ambient: radial-gradient(ellipse at 8% 8%, var(--bew-theme-color-20), transparent 52%),
     radial-gradient(ellipse at 90% 20%, rgb(180 166 244 / 19%), transparent 48%),
     radial-gradient(ellipse at 45% 95%, rgb(144 217 212 / 16%), transparent 50%);
 
   // Surface & control fills
-  --bew-glass-surface-bg: rgb(255 255 255 / 66%);
-  --bew-glass-surface-subtle-bg: rgb(255 255 255 / 42%);
+  --bew-glass-surface-bg: rgb(255 255 255 / 26%);
+  --bew-glass-surface-subtle-bg: rgb(255 255 255 / 18%);
   --bew-glass-card: color-mix(in srgb, var(--bew-content-solid) 64%, transparent);
   --bew-glass-hover: color-mix(in srgb, var(--bew-content-solid) 78%, transparent);
-  --bew-glass-panel: rgb(255 255 255 / 58%);
-  --bew-glass-control: rgb(255 255 255 / 54%);
-  --bew-glass-control-hover: rgb(255 255 255 / 72%);
+  --bew-glass-panel: rgb(255 255 255 / 26%);
+  --bew-glass-control: rgb(255 255 255 / 22%);
+  --bew-glass-control-hover: rgb(255 255 255 / 38%);
   --bew-glass-control-gradient: linear-gradient(
     180deg,
-    rgb(255 255 255 / 64%) 0%,
-    rgb(255 255 255 / 18%) 48%,
-    rgb(241 245 249 / 24%) 100%
+    rgb(255 255 255 / 54%) 0%,
+    rgb(255 255 255 / 10%) 28%,
+    transparent 56%,
+    rgb(255 235 219 / 16%) 100%
   );
-  --bew-glass-control-edge: inset 0 1px 0 rgb(255 255 255 / 92%), inset 0 -1px 1px var(--bew-glass-caustic),
-    inset 0 0 0 1.75px rgb(15 23 42 / 7.5%), 0 2px 6px -2px rgb(15 23 42 / 10%);
-  --bew-glass-control-edge-tinted: inset 0 1.25px 0.75px rgb(255 255 255 / 54%), inset 0 -1.5px 2px rgb(0 0 0 / 24%),
-    inset 0 0 0 1.5px rgb(0 0 0 / 16%), 0 6px 18px -6px rgb(15 23 42 / 30%);
-  --bew-glass-floating-bg: rgb(255 255 255 / 68%);
-  --bew-glass-track-bg: rgb(15 23 42 / 7%);
-  --bew-glass-track-shadow: inset 0 1px 2.5px rgb(15 23 42 / 12%), inset 0 0 0 1px rgb(15 23 42 / 6%);
-  --bew-glass-lens-bg: linear-gradient(180deg, rgb(255 255 255 / 98%) 0%, rgb(246 248 252 / 92%) 100%);
-  --bew-glass-lens-shadow: inset 0 1px 0 rgb(255 255 255 / 100%), inset 0 0 0 1px rgb(15 23 42 / 6%),
-    0 3px 10px -2px rgb(15 23 42 / 16%), 0 1px 2px rgb(15 23 42 / 8%);
-  --bew-glass-scrim: rgb(0 0 0 / 30%);
+  --bew-glass-control-edge: inset 0 1px 0 rgb(255 255 255 / 96%), inset 0 -1px 1.25px var(--bew-glass-caustic),
+    inset 0 0 0 1.5px rgb(15 23 42 / 9%), 0 2px 8px -2px rgb(15 23 42 / 12%);
+  --bew-glass-control-edge-tinted: inset 0 1.25px 0.75px rgb(255 255 255 / 62%), inset 0 -1.5px 2px rgb(0 0 0 / 24%),
+    inset 0 0 0 1.25px rgb(0 0 0 / 16%), 0 6px 18px -6px rgb(15 23 42 / 30%);
+  --bew-glass-floating-bg: rgb(255 255 255 / 26%);
+  --bew-glass-track-bg: rgb(15 23 42 / 9%);
+  --bew-glass-track-shadow: inset 0 1px 2.5px rgb(15 23 42 / 14%), inset 0 0 0 1px rgb(15 23 42 / 7%);
+  --bew-glass-lens-bg: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 70%) 0%,
+    rgb(255 255 255 / 32%) 56%,
+    rgb(255 246 238 / 46%) 100%
+  );
+  --bew-glass-lens-shadow: inset 0 1px 0 rgb(255 255 255 / 100%), inset 0 -1px 1px var(--bew-glass-caustic),
+    inset 0 0 0 1px rgb(15 23 42 / 8%), 0 3px 10px -2px rgb(15 23 42 / 16%), 0 1px 2px rgb(15 23 42 / 8%);
+  --bew-glass-hover-lens-bg: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 54%) 0%,
+    rgb(240 250 255 / 22%) 52%,
+    rgb(255 240 228 / 32%) 100%
+  );
+  --bew-glass-hover-lens-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), inset 0 -1px 1px var(--bew-glass-caustic),
+    0 2px 10px -3px rgb(15 23 42 / 12%);
+  --bew-glass-scrim: rgb(0 0 0 / 26%);
 
   // Motion & tempo tokens (upstream quick tempo: 250ms open / 200ms close)
   --bew-glass-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --bew-glass-spring-ease: cubic-bezier(0.22, 1.28, 0.36, 1);
   --bew-glass-tempo-in: 250ms;
   --bew-glass-tempo-out: 200ms;
   --bew-glass-motion: var(--bew-glass-tempo-in) var(--bew-glass-ease);
@@ -106,76 +116,88 @@
 
 :host(.dark),
 :root.dark {
-  --bew-lens-tint-chrome: rgb(20 22 28 / 38%);
-  --bew-lens-tint-control: rgb(22 24 30 / 36%);
-  --bew-lens-tint-lens: rgb(255 255 255 / 16%);
-  --bew-lens-tint-search: rgb(22 24 30 / 58%);
-  --bew-lens-tint-popover: rgb(20 21 26 / 64%);
-  --bew-lens-tint-modal: rgb(22 23 28 / 74%);
-  --bew-lens-panel-tint: rgb(18 20 26 / 58%);
+  --bew-lens-tint-chrome: rgb(16 20 28 / 18%);
+  --bew-lens-tint-chrome-bottom: rgb(14 18 26 / 28%);
+  --bew-lens-tint-control: rgb(18 22 32 / 16%);
+  --bew-lens-tint-lens: rgb(255 255 255 / 10%);
+  --bew-lens-tint-search: rgb(16 20 28 / 24%);
+  --bew-lens-tint-popover: rgb(14 18 26 / 34%);
+  --bew-lens-tint-modal: rgb(14 17 24 / 42%);
+  --bew-lens-panel-tint: rgb(14 18 26 / 34%);
   --bew-glass-solid-fill: color-mix(in srgb, var(--bew-elevated-solid) 96%, transparent);
 
-  --bew-glass-border: rgb(255 255 255 / 17%);
-  --bew-glass-rim-gradient: linear-gradient(
-    135deg,
-    rgb(255 255 255 / 54%) 0%,
-    rgb(255 255 255 / 14%) 30%,
-    rgb(255 255 255 / 4%) 50%,
-    rgb(255 255 255 / 12%) 74%,
-    rgb(255 255 255 / 40%) 100%
-  );
-  --bew-glass-rim-subtle: linear-gradient(
-    135deg,
-    rgb(255 255 255 / 28%) 0%,
-    rgb(255 255 255 / 4%) 46%,
-    rgb(255 255 255 / 4%) 62%,
-    rgb(255 255 255 / 20%) 100%
-  );
-  --bew-glass-caustic: rgb(255 235 219 / 17%);
-  --bew-glass-inner-ring: inset 0 1px 0.5px rgb(255 255 255 / 28%), inset 0 3px 8px -4px rgb(255 255 255 / 12%),
-    inset 0 0 0 2.5px rgb(0 0 0 / 34%), inset 0 -1.5px 3px -0.5px var(--bew-glass-caustic);
+  --bew-filter-glass-1: blur(3.5px) saturate(185%) brightness(1.04);
+  --bew-filter-glass-2: blur(5.5px) saturate(180%) brightness(1.03);
+  --bew-filter-glass-badge: blur(4px) saturate(155%);
+  --bew-glass-text-shadow: 0 1px 3px rgb(0 0 0 / 48%);
+
+  --bew-glass-border: rgb(255 255 255 / 20%);
+  --bew-glass-rim-stops: rgb(255 255 255 / 80%) 0%, rgb(196 238 255 / 30%) 20%, rgb(255 255 255 / 4%) 42%,
+    rgb(255 255 255 / 2%) 58%, rgb(255 235 219 / 28%) 82%, rgb(255 244 234 / 64%) 100%;
+  --bew-glass-rim-gradient: linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops));
+  --bew-glass-rim-subtle-stops: rgb(255 255 255 / 38%) 0%, rgb(255 255 255 / 4%) 44%, rgb(255 255 255 / 4%) 62%,
+    rgb(255 238 224 / 26%) 100%;
+  --bew-glass-rim-subtle: linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-subtle-stops));
+  --bew-glass-caustic: rgb(255 235 219 / 26%);
+  --bew-glass-inner-ring: inset 0 1px 0.5px rgb(255 255 255 / 42%), inset 0 2px 6px -3px rgb(202 242 255 / 18%),
+    inset 0 0 0 2px rgb(0 0 0 / 34%), inset 0 -1.5px 3px -0.5px var(--bew-glass-caustic);
   --bew-glass-sheen: linear-gradient(
     180deg,
-    rgb(255 255 255 / 15%) 0%,
-    rgb(255 255 255 / 3%) 46%,
-    rgb(0 0 0 / 8%) 78%,
-    rgb(255 235 219 / 6%) 100%
+    rgb(228 247 255 / 17%) 0%,
+    rgb(255 255 255 / 3%) 20%,
+    transparent 46%,
+    transparent 80%,
+    rgb(255 235 219 / 11%) 100%
   );
   --bew-glass-rim: linear-gradient(
-    145deg,
-    rgb(255 255 255 / 24%),
+    var(--lens-rim-angle, 135deg),
+    rgb(255 255 255 / 36%),
     transparent 38%,
     transparent 68%,
-    rgb(255 235 219 / 9%)
+    rgb(255 235 219 / 15%)
   );
   --bew-glass-ambient: radial-gradient(ellipse at 8% 8%, var(--bew-theme-color-20), transparent 52%),
     radial-gradient(ellipse at 90% 20%, rgb(113 83 177 / 16%), transparent 48%),
     radial-gradient(ellipse at 45% 95%, rgb(46 116 120 / 12%), transparent 50%);
 
-  --bew-glass-surface-bg: rgb(20 22 27 / 66%);
-  --bew-glass-surface-subtle-bg: rgb(255 255 255 / 5.5%);
+  --bew-glass-surface-bg: rgb(14 18 26 / 34%);
+  --bew-glass-surface-subtle-bg: rgb(255 255 255 / 6%);
   --bew-glass-card: color-mix(in srgb, var(--bew-elevated-solid) 58%, transparent);
   --bew-glass-hover: color-mix(in srgb, var(--bew-elevated-solid) 76%, transparent);
-  --bew-glass-panel: rgb(22 24 30 / 60%);
-  --bew-glass-control: rgb(26 28 35 / 62%);
-  --bew-glass-control-hover: rgb(42 45 55 / 76%);
+  --bew-glass-panel: rgb(14 18 26 / 34%);
+  --bew-glass-control: rgb(20 26 38 / 26%);
+  --bew-glass-control-hover: rgb(42 52 72 / 42%);
   --bew-glass-control-gradient: linear-gradient(
     180deg,
-    rgb(255 255 255 / 16%) 0%,
-    rgb(255 255 255 / 4%) 44%,
-    rgb(0 0 0 / 18%) 100%
+    rgb(232 248 255 / 22%) 0%,
+    rgb(255 255 255 / 4%) 30%,
+    transparent 60%,
+    rgb(255 235 219 / 9%) 100%
   );
-  --bew-glass-control-edge: inset 0 1px 0 rgb(255 255 255 / 32%), inset 0 -1px 1px var(--bew-glass-caustic),
-    inset 0 0 0 2px rgb(0 0 0 / 38%), 0 4px 12px -4px rgb(0 0 0 / 48%);
-  --bew-glass-control-edge-tinted: inset 0 1.25px 0.75px rgb(255 255 255 / 46%), inset 0 -1.5px 2px rgb(0 0 0 / 34%),
-    inset 0 0 0 1.75px rgb(0 0 0 / 26%), 0 8px 22px -6px rgb(0 0 0 / 54%);
-  --bew-glass-floating-bg: rgb(26 28 36 / 68%);
-  --bew-glass-track-bg: rgb(255 255 255 / 9%);
-  --bew-glass-track-shadow: inset 0 1px 3px rgb(0 0 0 / 42%), inset 0 0 0 1px rgb(255 255 255 / 7%);
-  --bew-glass-lens-bg: linear-gradient(180deg, rgb(255 255 255 / 26%) 0%, rgb(255 255 255 / 14%) 100%);
-  --bew-glass-lens-shadow: inset 0 1px 0 rgb(255 255 255 / 44%), inset 0 0 0 1px rgb(0 0 0 / 28%),
-    0 4px 14px -3px rgb(0 0 0 / 46%);
-  --bew-glass-scrim: rgb(0 0 0 / 38%);
+  --bew-glass-control-edge: inset 0 1px 0 rgb(255 255 255 / 44%), inset 0 -1px 1.25px var(--bew-glass-caustic),
+    inset 0 0 0 1.75px rgb(0 0 0 / 38%), 0 4px 12px -4px rgb(0 0 0 / 48%);
+  --bew-glass-control-edge-tinted: inset 0 1.25px 0.75px rgb(255 255 255 / 54%), inset 0 -1.5px 2px rgb(0 0 0 / 34%),
+    inset 0 0 0 1.5px rgb(0 0 0 / 24%), 0 8px 22px -6px rgb(0 0 0 / 54%);
+  --bew-glass-floating-bg: rgb(18 24 36 / 30%);
+  --bew-glass-track-bg: rgb(255 255 255 / 11%);
+  --bew-glass-track-shadow: inset 0 1px 3px rgb(0 0 0 / 42%), inset 0 0 0 1px rgb(255 255 255 / 9%);
+  --bew-glass-lens-bg: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 26%) 0%,
+    rgb(255 255 255 / 11%) 58%,
+    rgb(255 235 219 / 15%) 100%
+  );
+  --bew-glass-lens-shadow: inset 0 1px 0 rgb(255 255 255 / 54%), inset 0 -1px 1px var(--bew-glass-caustic),
+    inset 0 0 0 1px rgb(0 0 0 / 28%), 0 4px 14px -3px rgb(0 0 0 / 46%);
+  --bew-glass-hover-lens-bg: linear-gradient(
+    180deg,
+    rgb(228 246 255 / 22%) 0%,
+    rgb(255 255 255 / 9%) 52%,
+    rgb(255 235 219 / 12%) 100%
+  );
+  --bew-glass-hover-lens-shadow: inset 0 1px 0 rgb(255 255 255 / 44%), inset 0 -1px 1px var(--bew-glass-caustic),
+    0 4px 12px -4px rgb(0 0 0 / 36%);
+  --bew-glass-scrim: rgb(0 0 0 / 34%);
 
   --bew-shadow-1: 0 4px 12px rgb(0 0 0 / 22%), 0 8px 22px rgb(0 0 0 / 18%);
   --bew-shadow-2: 0 10px 28px rgb(0 0 0 / 28%), 0 20px 44px rgb(0 0 0 / 24%);
@@ -190,14 +212,35 @@
 // Both preferences may be enabled: disabling glass must always win.
 :host(.reduce-frosted-glass-blur:not(.disable-frosted-glass)),
 :root.reduce-frosted-glass-blur:not(.disable-frosted-glass) {
-  --bew-filter-glass-1: blur(5px) saturate(128%);
-  --bew-filter-glass-2: blur(7px) saturate(125%);
-  --bew-filter-glass-badge: blur(4px) saturate(120%);
+  --bew-filter-glass-1: blur(1.5px) saturate(135%);
+  --bew-filter-glass-2: blur(1.5px) saturate(135%);
+  --bew-filter-glass-badge: blur(1.5px) saturate(130%);
+  --bew-lens-tint-chrome: rgb(255 255 255 / 48%);
+  --bew-lens-tint-chrome-bottom: rgb(255 255 255 / 54%);
+  --bew-lens-tint-control: rgb(255 255 255 / 48%);
+  --bew-lens-tint-search: rgb(255 255 255 / 50%);
+  --bew-lens-tint-popover: rgb(255 255 255 / 52%);
+  --bew-lens-tint-modal: rgb(255 255 255 / 54%);
+  --bew-lens-panel-tint: rgb(255 255 255 / 50%);
+  --bew-glass-surface-bg: rgb(255 255 255 / 50%);
+}
+
+:host(.dark.reduce-frosted-glass-blur:not(.disable-frosted-glass)),
+:root.dark.reduce-frosted-glass-blur:not(.disable-frosted-glass) {
+  --bew-lens-tint-chrome: rgb(16 20 28 / 48%);
+  --bew-lens-tint-chrome-bottom: rgb(14 18 26 / 54%);
+  --bew-lens-tint-control: rgb(18 22 32 / 48%);
+  --bew-lens-tint-search: rgb(16 20 28 / 50%);
+  --bew-lens-tint-popover: rgb(14 18 26 / 52%);
+  --bew-lens-tint-modal: rgb(14 17 24 / 54%);
+  --bew-lens-panel-tint: rgb(14 18 26 / 50%);
+  --bew-glass-surface-bg: rgb(14 18 26 / 52%);
 }
 
 @mixin opaque-tokens {
   --bew-content-opacity: 0.96;
   --bew-lens-tint-chrome: var(--bew-glass-solid-fill);
+  --bew-lens-tint-chrome-bottom: var(--bew-glass-solid-fill);
   --bew-lens-tint-control: var(--bew-glass-solid-fill);
   --bew-lens-tint-lens: var(--bew-elevated-solid);
   --bew-lens-tint-search: var(--bew-glass-solid-fill);
@@ -207,7 +250,10 @@
   --bew-filter-glass-1: none;
   --bew-filter-glass-2: none;
   --bew-filter-glass-badge: none;
+  --bew-glass-text-shadow: none;
+  --bew-glass-rim-stops: transparent, transparent;
   --bew-glass-rim-gradient: none;
+  --bew-glass-rim-subtle-stops: transparent, transparent;
   --bew-glass-rim-subtle: none;
   --bew-glass-caustic: transparent;
   --bew-glass-inner-ring: none;
@@ -225,6 +271,8 @@
   --bew-glass-control-edge: none;
   --bew-glass-control-edge-tinted: none;
   --bew-glass-floating-bg: var(--bew-elevated-solid);
+  --bew-glass-hover-lens-bg: var(--bew-content-solid-hover);
+  --bew-glass-hover-lens-shadow: none;
   --bew-glass-border: var(--bew-border-color);
   --bew-shadow-edge-glow-1: 0 0 0 transparent;
   --bew-shadow-edge-glow-2: 0 0 0 transparent;
@@ -247,6 +295,22 @@
 }
 
 // Keep content readable when translucency is unavailable or unwanted.
+@mixin opaque-controls {
+  .bewly-wrapper .bew-glass-control--refracting {
+    background-color: var(--bew-glass-control);
+    border-color: var(--bew-border-color);
+    box-shadow: none;
+
+    &.bew-glass-control--tinted {
+      --bew-lens-tint: var(--bew-glass-tint-color, var(--bew-theme-color));
+      background-color: var(--bew-glass-tint-color, var(--bew-theme-color));
+      background-image: none;
+      border-color: transparent;
+      box-shadow: none;
+    }
+  }
+}
+
 @mixin opaque-material {
   :host,
   :root,
@@ -255,9 +319,13 @@
   :host(.reduce-frosted-glass-blur),
   :root.reduce-frosted-glass-blur,
   :host(.reduce-frosted-glass-blur:not(.disable-frosted-glass)),
-  :root.reduce-frosted-glass-blur:not(.disable-frosted-glass) {
+  :root.reduce-frosted-glass-blur:not(.disable-frosted-glass),
+  :host(.dark.reduce-frosted-glass-blur:not(.disable-frosted-glass)),
+  :root.dark.reduce-frosted-glass-blur:not(.disable-frosted-glass) {
     @include opaque-tokens;
   }
+
+  @include opaque-controls;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -288,24 +356,48 @@
 }
 
 // Zero-specificity default keeps position: fixed / absolute on callers intact.
-:where(.bewly-wrapper .bew-glass-surface),
+:where(.bewly-wrapper .bew-glass-surface) {
+  position: relative;
+  isolation: isolate;
+}
+
 :where(.bewly-wrapper .bew-glass-surface--subtle),
 :where(.bewly-wrapper .bew-glass-badge),
-:where(.bewly-wrapper .bew-glass-control--floating) {
+:where(.bewly-wrapper .bew-glass-control--floating),
+:where(.bewly-wrapper .bew-glass-control--refracting) {
   position: relative;
 }
 
-// Tier 2 CSS frosted glass for long-list popovers, dropdowns, SideBar & menus.
+:where(.bewly-wrapper .bew-glass-control--refracting) {
+  isolation: isolate;
+}
+
+// Tier 2 crystal-clear frosted glass for long-list popovers, dropdowns, SideBar & menus.
+// Keep backdrop-filter on ::before (z-index: -1) instead of the host element so Chromium
+// does not isolate a Backdrop Root that flattens child <LiquidGlass> SVG refraction.
 .bewly-wrapper .bew-glass-surface {
-  background-color: var(--bew-glass-surface-bg);
-  background-image: var(--bew-glass-sheen);
+  background-color: transparent;
+  background-image: none;
   border: 1px solid var(--bew-glass-border);
   box-shadow: var(--bew-glass-inner-ring), var(--bew-shadow-3);
-  -webkit-backdrop-filter: var(--bew-filter-glass-1);
-  backdrop-filter: var(--bew-filter-glass-1);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-color: var(--bew-glass-surface-bg);
+    background-image: var(--bew-glass-sheen);
+    -webkit-backdrop-filter: var(--bew-filter-glass-1);
+    backdrop-filter: var(--bew-filter-glass-1);
+  }
 
   &::after {
-    @include masked-diagonal-rim(1.1px, var(--bew-glass-rim-gradient));
+    @include masked-diagonal-rim(1.15px, linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops)));
   }
 }
 
@@ -324,7 +416,10 @@
   backdrop-filter: none;
 
   &::after {
-    @include masked-diagonal-rim(1px, var(--bew-glass-rim-subtle));
+    @include masked-diagonal-rim(
+      1px,
+      linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-subtle-stops))
+    );
   }
 }
 
@@ -358,6 +453,7 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 
+  &::before,
   &::after {
     display: none;
   }
@@ -367,7 +463,7 @@
   }
 }
 
-// Molded clear glass interactive control; avoids nested backdrop-filter passes.
+// Molded clear glass interactive control.
 .bewly-wrapper .bew-glass-control {
   background-color: var(--bew-glass-control);
   background-image: var(--bew-glass-control-gradient);
@@ -377,19 +473,51 @@
     background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
     border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
     box-shadow var(--bew-glass-tempo-out) var(--bew-glass-ease),
-    transform var(--bew-glass-tempo-out) var(--bew-glass-ease);
+    transform var(--bew-glass-tempo-out) var(--bew-glass-spring-ease);
 }
 
 // Glossy molded bevel modifier for colored primary/accent CTAs (preserves background-color).
 .bewly-wrapper .bew-glass-control--tinted {
   background-image: linear-gradient(
     180deg,
-    rgb(255 255 255 / 32%) 0%,
-    rgb(255 255 255 / 8%) 42%,
-    rgb(0 0 0 / 10%) 100%
+    rgb(255 255 255 / 38%) 0%,
+    rgb(255 255 255 / 6%) 38%,
+    transparent 66%,
+    rgb(0 0 0 / 12%) 100%
   );
-  border: 1px solid rgb(255 255 255 / 28%);
+  border: 1px solid rgb(255 255 255 / 34%);
   box-shadow: var(--bew-glass-control-edge-tinted);
+}
+
+// Modifier when paired with a direct child <LiquidGlass> so live refraction shines through.
+.bewly-wrapper .bew-glass-control--refracting {
+  background-color: transparent;
+  background-image: none;
+  border-color: transparent;
+  box-shadow: var(--bew-shadow-1);
+
+  > .bew-liquid-glass {
+    z-index: -1;
+  }
+
+  &.bew-glass-control--tinted {
+    --bew-lens-tint: color-mix(in srgb, var(--bew-glass-tint-color, var(--bew-theme-color)) 60%, transparent);
+    background-color: transparent;
+    background-image: linear-gradient(
+      180deg,
+      rgb(255 255 255 / 28%) 0%,
+      rgb(255 255 255 / 5%) 34%,
+      transparent 66%,
+      rgb(0 0 0 / 12%) 100%
+    );
+    border: 1px solid rgb(255 255 255 / 36%);
+    box-shadow: var(--bew-glass-control-edge-tinted);
+  }
+}
+
+:host(.dark) .bewly-wrapper .bew-glass-control--refracting.bew-glass-control--tinted,
+:root.dark .bewly-wrapper .bew-glass-control--refracting.bew-glass-control--tinted {
+  --bew-lens-tint: color-mix(in srgb, var(--bew-glass-tint-color, var(--bew-theme-color)) 64%, transparent);
 }
 
 .bewly-wrapper .bew-glass-control--pill {
@@ -404,7 +532,24 @@
   box-shadow: var(--bew-glass-inner-ring), var(--bew-shadow-2);
 
   &::after {
-    @include masked-diagonal-rim(1.1px, var(--bew-glass-rim-gradient));
+    @include masked-diagonal-rim(1.15px, linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops)));
+  }
+}
+
+// Gliding translucent curved meniscus highlight pill for menu/popover rows (useSlidingGlassLens).
+.bewly-wrapper .bew-glass-hover-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--bew-glass-hover-lens-bg);
+  box-shadow: var(--bew-glass-hover-lens-shadow);
+  transition: opacity 180ms var(--bew-glass-ease);
+
+  &::after {
+    @include masked-diagonal-rim(1px, linear-gradient(var(--lens-rim-angle, 135deg), var(--bew-glass-rim-stops)));
   }
 }
 
@@ -430,8 +575,23 @@
 :root.disable-frosted-glass .bewly-wrapper {
   .bew-glass-surface::after,
   .bew-glass-surface--subtle::after,
-  .bew-glass-control--floating::after {
+  .bew-glass-control--floating::after,
+  .bew-glass-hover-lens::after {
     display: none;
+  }
+
+  .bew-glass-control--refracting {
+    background-color: var(--bew-glass-control);
+    border-color: var(--bew-border-color);
+    box-shadow: none;
+
+    &.bew-glass-control--tinted {
+      --bew-lens-tint: var(--bew-glass-tint-color, var(--bew-theme-color));
+      background-color: var(--bew-glass-tint-color, var(--bew-theme-color));
+      background-image: none;
+      border-color: transparent;
+      box-shadow: none;
+    }
   }
 
   .bew-glass-badge {

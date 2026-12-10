@@ -30,7 +30,7 @@ export function createCurvedGlassLensMap(
   const radius = edges === 'bottom' ? 0 : clamp(cornerRadius, 0, Math.min(halfW, halfH))
   const defaultBand = Math.min(18, Math.max(8, radius * 0.65), halfW, halfH)
   const band = options.bevel !== undefined && Number.isFinite(options.bevel) && options.bevel > 0
-    ? Math.min(24, options.bevel, edges === 'bottom' ? height * 0.45 : Math.min(halfW, halfH))
+    ? Math.min(30, options.bevel, edges === 'bottom' ? height * 0.48 : Math.min(halfW, halfH))
     : defaultBand
   const pixels = new Uint8ClampedArray(mapWidth * mapHeight * 4)
 
@@ -49,12 +49,13 @@ export function createCurvedGlassLensMap(
       }
       const way = smoothedGradient(px, py, halfW, halfH, radius, band, edges)
       const t = clamp(1 + distance / band, 0, 1)
-      // Quarter-circle compression peaks at the rim and fades continuously to
-      // zero at the inside of the bevel, without bending the panel's center.
-      const bend = 1 - Math.sqrt(Math.max(0, 1 - t * t))
-      const light = Math.abs((way.x + way.y) * Math.SQRT1_2) ** 1.5
-      const rim = Math.max(0, 1 + distance / 3) ** 1.5
-      const specular = (0.42 * rim + 0.06 * bend) * light
+      // Fuller quarter-circle compression peaks at the rim and eases smoothly to
+      // zero at the inside of the bevel, keeping the reading interior neutral 128.
+      const arc = 1 - Math.sqrt(Math.max(0, 1 - t * t))
+      const bend = arc > 0 ? arc ** 0.78 : 0
+      const light = Math.abs((way.x + way.y) * Math.SQRT1_2) ** 1.45
+      const rim = Math.max(0, 1 + distance / 3.2) ** 1.45
+      const specular = (0.48 * rim + 0.08 * bend) * light
       pixels[i] = encodeSymmetricChannel(-way.x * bend)
       pixels[i + 1] = encodeSymmetricChannel(-way.y * bend)
       pixels[i + 2] = encodeSymmetricChannel(specular)
