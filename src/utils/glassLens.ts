@@ -176,7 +176,7 @@ export function createGlassShadingMap(
       if (isDark)
         over(0, 5, 14, (0.34 * contour + 0.18 * undercut) * wallWeight * depthScale)
       else
-        over(12, 20, 36, (0.17 * contour + 0.095 * undercut) * wallWeight * depthScale)
+        over(12, 20, 36, (0.08 * contour + 0.045 * undercut) * wallWeight * depthScale)
 
       // Tight jewel-like upper crown meniscus & cool-aqua caustic bounce hugging the top lip.
       if (edges === 'all' && up > 0) {

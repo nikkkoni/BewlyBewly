@@ -137,10 +137,11 @@ const lensFilterStyle = computed(() => {
   const sat = mode.value === 'firefox'
     ? Math.min(effectiveSaturate.value, 1.35)
     : effectiveSaturate.value
-  const brightness = props.active
-    ? (isDark.value ? 1.09 : 1.1)
-    : (isDark.value ? 1.04 : 1.06)
-  return `url(#${id}) saturate(${Number(sat.toFixed(2))}) brightness(${brightness})`
+  const baseFilter = `url(#${id}) saturate(${Number(sat.toFixed(2))})`
+  if (!isDark.value)
+    return baseFilter
+  const brightness = props.active ? 1.09 : 1.04
+  return `${baseFilter} brightness(${brightness})`
 })
 
 const pressLight = useGlassPressLight(parentRef, {
@@ -1002,7 +1003,7 @@ onBeforeUnmount(() => {
 
   &[data-glass-variant="popover"] {
     --_variant-tint: var(--bew-lens-tint-popover);
-    --_variant-frost: var(--bew-filter-glass-1);
+    --_variant-frost: var(--bew-filter-glass-popover);
     box-shadow: var(--bew-shadow-3);
   }
 

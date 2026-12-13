@@ -84,7 +84,7 @@ describe('liquid glass optical math', () => {
     expect(GLASS_VARIANTS.control).toMatchObject({ bendMode: 'edge', strength: 56, frost: 0, dispersion: 0.125, saturate: 1.92, bevel: 22 })
     expect(GLASS_VARIANTS.lens).toMatchObject({ bendMode: 'edge', strength: 62, frost: 0, dispersion: 0.14, saturate: 2.0, bevel: 20 })
     expect(GLASS_VARIANTS.search).toMatchObject({ bendMode: 'bezel', strength: 46, frost: 0.7, dispersion: 0.08, saturate: 1.95, bevel: 22 })
-    expect(GLASS_VARIANTS.popover).toMatchObject({ bendMode: 'bezel', strength: 44, frost: 2.0, dispersion: 0.055, saturate: 1.84, bevel: 26 })
+    expect(GLASS_VARIANTS.popover).toMatchObject({ bendMode: 'bezel', strength: 44, frost: 10, dispersion: 0.055, saturate: 1.84, bevel: 26 })
     expect(GLASS_VARIANTS.modal).toMatchObject({ bendMode: 'bezel', strength: 48, frost: 3.2, dispersion: 0.04, saturate: 1.76, bevel: 30 })
 
     // Compact pills and thumbs <= 120px supersample at 2x within MAX_LENS_AREA.

@@ -71,7 +71,7 @@ function apiListenerFactory(API_MAP: APIMAP) {
 
     // eslint-disable-next-line node/prefer-global/process
     if (process.env.FIREFOX && sender && sender.tab && sender.tab.cookieStoreId) {
-      const cookies = await browser.cookies.getAll({ storeId: sender.tab.cookieStoreId })
+      const cookies = await browser.cookies.getAll({ storeId: sender.tab.cookieStoreId, url: api.url })
       return doRequest(message, api, sendResponse, cookies)
     }
 
@@ -86,7 +86,8 @@ function doRequest(message: Message, api: API, sendResponse?: Function, cookies?
     rest = rest || {}
 
     let { _fetch, url, params = {}, afterHandle } = api
-    const { method, headers = {}, body } = _fetch as _FETCH
+    const { method, body } = _fetch as _FETCH
+    const headers = { ..._fetch.headers }
     const isGET = method.toLocaleLowerCase() === 'get'
     // merge params and body
     const targetParams = Object.assign({}, params)
@@ -122,6 +123,7 @@ function doRequest(message: Message, api: API, sendResponse?: Function, cookies?
     // fetch and after handle
     let baseFunc = fetch(url, {
       ...fetchOpt,
+      redirect: cookies ? 'error' : undefined,
     })
     afterHandle.forEach((func) => {
       if (func.name === sendResponseHandler.name && sendResponse)

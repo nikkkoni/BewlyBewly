@@ -97,6 +97,10 @@ describe('glass lens geometry', () => {
     // Outer specular rim draws visible molding in both themes.
     expect(alpha(light, 1, 40)).toBeGreaterThan(80)
     expect(alpha(dark, 1, 40)).toBeGreaterThan(60)
+    // Light-mode bevel trough stays subtle so it does not frame the clear interior as a stark cutout.
+    expect(alpha(light, 6, 40)).toBeGreaterThan(8)
+    expect(alpha(light, 6, 40)).toBeLessThan(28)
+    expect(alpha(dark, 6, 40)).toBeGreaterThan(alpha(light, 6, 40) * 2)
     // Bottom-only mode avoids painting side or top seams.
     expect(alpha(bottomOnly, 0, 20)).toBe(0)
     expect(alpha(bottomOnly, 200, 0)).toBe(0)

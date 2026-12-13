@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useDebounceFn } from '@vueuse/core'
+import type { CSSProperties } from 'vue'
 
 import { useDark } from '~/composables/useDark'
 import { AppPage } from '~/enums/appEnums'
@@ -57,12 +58,78 @@ const themeColorLinearGradientBackground = computed((): string => {
     hsl(${themeColorHue.value}, ${themeColorSaturation.value}%, 100%) 100%)`
 })
 
+function normalizeBlurIntensity(value: number): number {
+  const numeric = Number(value)
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : 0
+}
+
+function buildWallpaperStyle(wallpaper: string, isMaskEnabled: boolean, blurIntensity: number): CSSProperties {
+  const backgroundImage = wallpaper ? `url('${wallpaper}')` : 'var(--bew-glass-ambient)'
+  const blur = isMaskEnabled ? normalizeBlurIntensity(blurIntensity) : 0
+
+  if (blur > 0) {
+    return {
+      backgroundImage,
+      filter: `blur(${blur}px)`,
+      inset: `-${blur * 2}px`,
+      width: 'auto',
+      height: 'auto',
+    }
+  }
+
+  return {
+    backgroundImage,
+    inset: '0',
+    width: '100%',
+    height: '100%',
+  }
+}
+
+const isSearchPageMaskEnabled = computed((): boolean => {
+  return settings.value.individuallySetSearchPageWallpaper
+    ? settings.value.searchPageEnableWallpaperMasking
+    : settings.value.enableWallpaperMasking
+})
+
+const searchPageWallpaperUrl = computed((): string => {
+  return settings.value.individuallySetSearchPageWallpaper
+    ? settings.value.searchPageWallpaper
+    : settings.value.wallpaper
+})
+
+const searchPageBlurIntensity = computed((): number => {
+  return settings.value.individuallySetSearchPageWallpaper
+    ? settings.value.searchPageWallpaperBlurIntensity
+    : settings.value.wallpaperBlurIntensity
+})
+
+const searchPageWallpaperStyle = computed((): CSSProperties => {
+  return buildWallpaperStyle(
+    searchPageWallpaperUrl.value,
+    isSearchPageMaskEnabled.value,
+    searchPageBlurIntensity.value,
+  )
+})
+
+const globalWallpaperStyle = computed((): CSSProperties => {
+  return buildWallpaperStyle(
+    settings.value.wallpaper,
+    settings.value.enableWallpaperMasking,
+    settings.value.wallpaperBlurIntensity,
+  )
+})
+
 watch(() => settings.value.wallpaperMaskOpacity, () => {
   setAppWallpaperMaskingOpacity()
 })
 
 watch(() => settings.value.searchPageWallpaperMaskOpacity, () => {
   setAppWallpaperMaskingOpacity()
+})
+
+watch(() => settings.value.individuallySetSearchPageWallpaper, () => {
+  if (props.activatedPage === AppPage.Search)
+    setAppWallpaperMaskingOpacity()
 })
 
 watch(() => props.activatedPage, (newValue, oldValue) => {
@@ -77,7 +144,10 @@ onMounted(() => {
 })
 
 function setAppWallpaperMaskingOpacity() {
-  const bewlyElement = document.querySelector('#bewly') as HTMLElement
+  const bewlyElement = document.querySelector('#bewly') as HTMLElement | null
+  if (!bewlyElement)
+    return
+
   if (settings.value.individuallySetSearchPageWallpaper && props.activatedPage === AppPage.Search)
     bewlyElement.style.setProperty('--bew-homepage-bg-mask-opacity', `${settings.value.searchPageWallpaperMaskOpacity}%`)
   else
@@ -86,7 +156,12 @@ function setAppWallpaperMaskingOpacity() {
 </script>
 
 <template>
-  <div data-glass-scene="background" pos="absolute inset-0" pointer-events-none>
+  <div
+    data-glass-scene="background"
+    pos="absolute inset-0"
+    bg="$bew-homepage-bg"
+    pointer-events-none overflow-hidden isolate z--1
+  >
     <!-- linear gradient background -->
     <Transition name="fade">
       <div
@@ -95,7 +170,7 @@ function setAppWallpaperMaskingOpacity() {
           opacity: activatedPage === AppPage.Search ? 1 : 0.4,
           background: themeColorLinearGradientBackground,
         }"
-        pos="absolute top-0 left-0" w-full h-full z-0 pointer-events-none
+        pos="absolute top-0 left-0" w-full h-full z-1 pointer-events-none
       />
     </Transition>
 
@@ -103,29 +178,39 @@ function setAppWallpaperMaskingOpacity() {
       <div v-if="activatedPage === AppPage.Search">
         <!-- background -->
         <div
-          pos="absolute top-0 left-0" w-full h-full duration-300 bg="cover center $bew-homepage-bg"
-          z--1 transform-gpu
-          :style="{ backgroundImage: (settings.individuallySetSearchPageWallpaper ? settings.searchPageWallpaper : settings.wallpaper) ? `url('${settings.individuallySetSearchPageWallpaper ? settings.searchPageWallpaper : settings.wallpaper}')` : 'var(--bew-glass-ambient)' }"
+          data-wallpaper-layer="search"
+          pos="absolute" transition-opacity duration-300 bg="cover center $bew-homepage-bg"
+          z-0 transform-gpu
+          :style="searchPageWallpaperStyle"
         />
         <!-- background mask -->
         <Transition name="fade">
           <div
-            v-if="(!settings.individuallySetSearchPageWallpaper && settings.enableWallpaperMasking) || (settings.searchPageEnableWallpaperMasking)"
+            v-if="isSearchPageMaskEnabled"
+            data-wallpaper-mask="search"
             pos="absolute top-0 left-0" w-full h-full pointer-events-none bg="$bew-homepage-bg-mask"
-            duration-300 z--1 transform-gpu
-            :style="{
-              backdropFilter: `blur(${settings.individuallySetSearchPageWallpaper ? settings.searchPageWallpaperBlurIntensity : settings.wallpaperBlurIntensity}px)`,
-            }"
+            duration-300 z-0
           />
         </Transition>
       </div>
       <div v-else>
         <!-- background -->
         <div
-          :style="{ backgroundImage: settings.wallpaper ? `url('${settings.wallpaper}')` : 'var(--bew-glass-ambient)' }"
-          pos="absolute top-0 left-0" w-full h-full duration-300 bg="cover center $bew-homepage-bg"
-          z--1 transform-gpu
+          data-wallpaper-layer="global"
+          pos="absolute" transition-opacity duration-300 bg="cover center $bew-homepage-bg"
+          z-0 transform-gpu
+          :style="globalWallpaperStyle"
         />
+
+        <!-- background mask -->
+        <Transition name="fade">
+          <div
+            v-if="settings.enableWallpaperMasking"
+            data-wallpaper-mask="global"
+            pos="absolute top-0 left-0" w-full h-full pointer-events-none bg="$bew-homepage-bg-mask"
+            duration-300 z-0
+          />
+        </Transition>
 
         <!-- blurred cover background -->
         <Transition name="fade">
@@ -144,23 +229,11 @@ function setAppWallpaperMaskingOpacity() {
                 will-change: transform, opacity;
               "
               pointer-events-none
-              pos="absolute top--40px left-0" w="100%" h="50%" of-hidden
+              pos="absolute top--40px left-0" w="100%" h="50%" of-hidden z-0
               transform-gpu
               object-cover @load="isBlurredCoverLoaded = true"
             >
           </Transition>
-        </Transition>
-
-        <!-- background mask -->
-        <Transition name="fade">
-          <div
-            v-if="settings.enableWallpaperMasking"
-            pos="absolute top-0 left-0" w-full h-full pointer-events-none bg="$bew-homepage-bg-mask"
-            duration-300 z--1 transform-gpu
-            :style="{
-              backdropFilter: `blur(${settings.wallpaperBlurIntensity}px)`,
-            }"
-          />
         </Transition>
       </div>
     </Transition>

@@ -8,34 +8,31 @@ browser.runtime.onInstalled.addListener(async () => {
   console.log('Extension installed')
 })
 
-function isExtensionUri(url: string) {
-  return new URL(url).origin === new URL(browser.runtime.getURL('')).origin
-}
-
 // eslint-disable-next-line node/prefer-global/process
 if (process.env.FIREFOX) {
   browser.webRequest.onBeforeSendHeaders.addListener(
-    async (details: any) => {
-      const requestHeaders: browser.WebRequest.HttpHeaders = []
-      if (details.documentUrl) {
-        const url = new URL(details.documentUrl)
-        const extensionUri = isExtensionUri(details.documentUrl)
-        details.requestHeaders = details.requestHeaders || []
-        for (let i = 0; i < details.requestHeaders.length; i++) {
-          if (details.requestHeaders[i].name.toLowerCase() === 'origin' || details.requestHeaders[i].name.toLowerCase() === 'referer')
-            requestHeaders.push({ name: details.requestHeaders[i].name, value: extensionUri ? 'https://www.bilibili.com' : url.origin })
-          else
-            requestHeaders.push(details.requestHeaders[i])
+    (details) => {
+      const sourceUrl = details.originUrl ?? details.documentUrl
+      if (!sourceUrl?.startsWith(browser.runtime.getURL('/')))
+        return
 
-          if (details.requestHeaders[i].name === 'firefox-multi-account-cookie') {
-            requestHeaders.push({ name: 'cookie', value: details.requestHeaders[i].value })
-          }
-        }
+      const originalHeaders = details.requestHeaders ?? []
+      const containerCookie = originalHeaders.find(header => header.name.toLowerCase() === 'firefox-multi-account-cookie')
+      const requestHeaders = originalHeaders.flatMap((header) => {
+        const name = header.name.toLowerCase()
+        if (name === 'firefox-multi-account-cookie' || (containerCookie && name === 'cookie'))
+          return []
+        if (name === 'origin' || name === 'referer')
+          return [{ name: header.name, value: 'https://www.bilibili.com' }]
+        return [header]
+      })
 
-        return { ...details, requestHeaders }
-      }
+      if (containerCookie?.value)
+        requestHeaders.push({ name: 'Cookie', value: containerCookie.value })
+
+      return { requestHeaders }
     },
-    { urls: ['<all_urls>'] },
+    { urls: ['https://*.bilibili.com/*'], types: ['xmlhttprequest'] },
     ['blocking', 'requestHeaders'],
   )
 }

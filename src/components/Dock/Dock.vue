@@ -564,6 +564,7 @@ const dockHoverLensEnabled = computed(() => !settings.value.disableFrostedGlass 
     --uno: "relative p-2 m-2";
     --uno: "flex flex-col gap-2 shrink-0";
     --uno: "rounded-full";
+    isolation: isolate;
 
     > :not(.bew-liquid-glass) {
       position: relative;
@@ -604,6 +605,7 @@ const dockHoverLensEnabled = computed(() => !settings.value.disableFrostedGlass 
     --uno: "cursor-pointer";
     --uno: "lg:w-45px w-35px lg:h-45px h-35px";
     --uno: "grid place-items-center text-$bew-text-1";
+    border: 0;
     transition:
       border-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
       color var(--bew-glass-tempo-out) var(--bew-glass-ease),
@@ -632,11 +634,10 @@ const dockHoverLensEnabled = computed(() => !settings.value.disableFrostedGlass 
   --uno: "aspect-square";
   --uno: "leading-0";
   --uno: "rounded-full antialiased cursor-pointer";
-  --uno: "bg-$bew-fill-alt dark:bg-white/10";
-  --uno: "hover:bg-$bew-glass-control-hover dark-hover:bg-$bew-glass-control-hover";
 
-  border: 1px solid var(--bew-glass-border);
-  box-shadow: var(--bew-shadow-edge-glow-1);
+  background-color: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
   transition:
     transform 280ms var(--bew-glass-spring-ease),
     background-color var(--bew-glass-tempo-out) var(--bew-glass-ease),
@@ -645,13 +646,10 @@ const dockHoverLensEnabled = computed(() => !settings.value.disableFrostedGlass 
     box-shadow var(--bew-glass-tempo-in) var(--bew-glass-ease),
     opacity 450ms var(--bew-glass-ease);
 
-  &:hover {
+  &:not(.active):hover {
+    background-color: var(--bew-glass-control-hover);
     border-color: color-mix(in srgb, var(--bew-glass-border) 60%, rgb(255 255 255 / 48%));
     box-shadow: var(--bew-glass-control-edge), var(--bew-shadow-1);
-  }
-
-  &.disable-glowing-effect {
-    box-shadow: var(--bew-shadow-edge-glow-1) !important;
   }
 
   &.active {
@@ -760,11 +758,23 @@ const dockHoverLensEnabled = computed(() => !settings.value.disableFrostedGlass 
     .dock-hover-lens {
       display: none;
     }
+  }
 
-    &.has-hover-lens .dock-item:not(.active):hover {
+  .dock-item:not(.active) {
+    background-color: var(--bew-fill-alt);
+    border-color: var(--bew-border-color);
+
+    &:hover {
       background-color: var(--bew-glass-control-hover);
       border-color: var(--bew-border-color);
+      box-shadow: none;
     }
+  }
+
+  .dock-content .dock-nav-items.has-hover-lens .dock-item:not(.active):hover {
+    background-color: var(--bew-glass-control-hover);
+    border-color: var(--bew-border-color);
+    box-shadow: none;
   }
 
   .back-to-top-or-refresh-btn {
@@ -808,11 +818,23 @@ const dockHoverLensEnabled = computed(() => !settings.value.disableFrostedGlass 
     .dock-hover-lens {
       display: none;
     }
+  }
 
-    &.has-hover-lens .dock-item:not(.active):hover {
+  .dock-item:not(.active) {
+    background-color: var(--bew-fill-alt);
+    border-color: var(--bew-border-color);
+
+    &:hover {
       background-color: var(--bew-glass-control-hover);
       border-color: var(--bew-border-color);
+      box-shadow: none;
     }
+  }
+
+  .dock-content .dock-nav-items.has-hover-lens .dock-item:not(.active):hover {
+    background-color: var(--bew-glass-control-hover);
+    border-color: var(--bew-border-color);
+    box-shadow: none;
   }
 
   .dock-item.active {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useThrottleFn } from '@vueuse/core'
+import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useBewlyApp } from '~/composables/useAppProvider'
@@ -66,6 +67,43 @@ const gridLayoutIcons = computed((): GridLayoutIcon[] => {
     { icon: 'i-mingcute:layout-grid-line', iconActivated: 'i-mingcute:layout-grid-fill', value: 'twoColumns' },
     { icon: 'i-mingcute:list-check-3-line', iconActivated: 'i-mingcute:list-check-3-fill', value: 'oneColumn' },
   ]
+})
+
+const searchPageBannerBlurIntensity = computed((): number => {
+  if (!settings.value.searchPageEnableWallpaperMasking)
+    return 0
+  return Math.max(0, Number(settings.value.searchPageWallpaperBlurIntensity) || 0)
+})
+
+const searchPageBannerWallpaperStyle = computed<CSSProperties>(() => {
+  const blur = searchPageBannerBlurIntensity.value
+  const pad = blur > 0 ? blur * 2 : 0
+  const baseStyle: CSSProperties = {
+    position: 'absolute',
+    backgroundImage: settings.value.searchPageWallpaper
+      ? `url('${settings.value.searchPageWallpaper}')`
+      : undefined,
+    backgroundPosition: 'center',
+    backgroundSize: 'cover',
+    filter: blur > 0 ? `blur(${blur}px)` : undefined,
+  }
+
+  if (settings.value.searchPageModeWallpaperFixed) {
+    return {
+      ...baseStyle,
+      top: pad > 0 ? `${-pad}px` : '0',
+      left: pad > 0 ? `${-pad}px` : '0',
+      width: pad > 0 ? `calc(100% + ${pad * 2}px)` : '100%',
+      height: pad > 0 ? `calc(100dvh + ${pad * 2}px)` : '100dvh',
+    }
+  }
+
+  return {
+    ...baseStyle,
+    inset: pad > 0 ? `${-pad}px` : '0',
+    width: 'auto',
+    height: 'auto',
+  }
 })
 
 // use Json stringify to watch the changes of the array item properties
@@ -186,33 +224,36 @@ function toggleTabContentLoading(loading: boolean) {
     <Transition name="bg">
       <div
         v-if="settings.useSearchPageModeOnHomePage && settings.individuallySetSearchPageWallpaper && showSearchPageMode"
-        pos="absolute left-0 top-0" w-full h-580px
+        pos="absolute left-0 top-0" w-full h-580px isolate
+        pointer-events-none bg="$bew-homepage-bg"
+        style="overflow: clip"
       >
         <div
-          pos="absolute left-0 top-0" w-full h-inherit bg="cover center" z-1
-          pointer-events-none
-          :style="{
-            backgroundImage: `url('${settings.searchPageWallpaper}')`,
-            backgroundAttachment: settings.searchPageModeWallpaperFixed ? 'fixed' : 'unset',
-          }"
+          v-if="settings.searchPageModeWallpaperFixed"
+          z-0 pointer-events-none
+          style="position: sticky; top: 0; width: 100%; height: 0; overflow: visible"
+        >
+          <div
+            z-0 pointer-events-none
+            :style="searchPageBannerWallpaperStyle"
+          />
+        </div>
+        <div
+          v-else
+          z-0 pointer-events-none
+          :style="searchPageBannerWallpaperStyle"
         />
         <!-- background mask -->
         <Transition name="fade">
           <div
-            v-if="(!settings.individuallySetSearchPageWallpaper && settings.enableWallpaperMasking) || (settings.searchPageEnableWallpaperMasking)"
-            pos="relative left-0 top-0" w-full h-inherit pointer-events-none duration-300
-            z-1
+            v-if="settings.searchPageEnableWallpaperMasking"
+            class="search-page-banner-mask"
+            pos="absolute inset-0" z-0 pointer-events-none
+            bg="$bew-homepage-bg"
             :style="{
-              backdropFilter: `blur(${settings.individuallySetSearchPageWallpaper ? settings.searchPageWallpaperBlurIntensity : settings.wallpaperBlurIntensity}px)`,
+              '--bew-search-page-banner-mask-opacity': `${settings.searchPageWallpaperMaskOpacity}%`,
             }"
-          >
-            <div
-              bg="$bew-homepage-bg" pos="absolute top-0 left-0" w-full h-full
-              :style="{
-                opacity: `${settings.searchPageWallpaperMaskOpacity}%`,
-              }"
-            />
-          </div>
+          />
         </Transition>
       </div>
     </Transition>
@@ -363,6 +404,15 @@ function toggleTabContentLoading(loading: boolean) {
 </template>
 
 <style scoped lang="scss">
+.search-page-banner-mask {
+  opacity: var(--bew-search-page-banner-mask-opacity, 0);
+
+  &.fade-enter-from,
+  &.fade-leave-to {
+    opacity: 0;
+  }
+}
+
 .bew-liquid-tabs {
   position: relative;
   isolation: isolate;

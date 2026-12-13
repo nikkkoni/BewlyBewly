@@ -43,6 +43,9 @@ fs.copySync(r('assets'), r(isFirefox ? 'extension-firefox/assets' : isSafari ? '
 fs.copySync(r('THIRD_PARTY_NOTICES.md'), r(
   isFirefox ? 'extension-firefox/THIRD_PARTY_NOTICES.md' : isSafari ? 'extension-safari/THIRD_PARTY_NOTICES.md' : 'extension/THIRD_PARTY_NOTICES.md',
 ))
+if (isFirefox)
+  fs.copySync(r('LICENSE'), r('extension-firefox/LICENSE'))
+
 writeManifest()
 
 if (isDev) {

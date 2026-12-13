@@ -75,7 +75,7 @@ export const GLASS_VARIANTS: Record<GlassVariant, GlassVariantConfig> = {
     bendMode: 'bezel',
     strength: 44,
     bottomStrength: 26,
-    frost: 2.0,
+    frost: 10,
     bottomFrost: 1.6,
     dispersion: 0.055,
     saturate: 1.84,

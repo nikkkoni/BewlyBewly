@@ -9,19 +9,20 @@
 
   // Per-variant crystal-clear refraction backdrop tints (--bew-lens-tint is left
   // unset at root so variants pick defaults while caller overrides still win).
-  --bew-lens-tint-chrome: rgb(255 255 255 / 14%);
+  --bew-lens-tint-chrome: rgb(255 255 255 / 5%);
   --bew-lens-tint-chrome-bottom: rgb(255 255 255 / 22%);
-  --bew-lens-tint-control: rgb(255 255 255 / 12%);
-  --bew-lens-tint-lens: rgb(255 255 255 / 16%);
-  --bew-lens-tint-search: rgb(255 255 255 / 20%);
-  --bew-lens-tint-popover: rgb(255 255 255 / 26%);
+  --bew-lens-tint-control: rgb(255 255 255 / 4%);
+  --bew-lens-tint-lens: rgb(255 255 255 / 7%);
+  --bew-lens-tint-search: rgb(255 255 255 / 10%);
+  --bew-lens-tint-popover: rgb(255 255 255 / 62%);
   --bew-lens-tint-modal: rgb(255 255 255 / 34%);
   --bew-lens-panel-tint: rgb(255 255 255 / 26%);
   --bew-glass-solid-fill: color-mix(in srgb, var(--bew-content-solid) 96%, transparent);
 
   // Tier 2 / fallback backdrop filters
-  --bew-filter-glass-1: blur(3.5px) saturate(185%) brightness(1.05);
-  --bew-filter-glass-2: blur(5.5px) saturate(180%) brightness(1.04);
+  --bew-filter-glass-1: blur(3.5px) saturate(185%);
+  --bew-filter-glass-2: blur(5.5px) saturate(180%);
+  --bew-filter-glass-popover: blur(16px) saturate(180%);
   --bew-filter-glass-badge: blur(4px) saturate(155%);
   --bew-glass-text-shadow: 0 1px 1px rgb(255 255 255 / 48%);
 
@@ -61,7 +62,7 @@
     radial-gradient(ellipse at 45% 95%, rgb(144 217 212 / 16%), transparent 50%);
 
   // Surface & control fills
-  --bew-glass-surface-bg: rgb(255 255 255 / 26%);
+  --bew-glass-surface-bg: rgb(255 255 255 / 62%);
   --bew-glass-surface-subtle-bg: rgb(255 255 255 / 18%);
   --bew-glass-card: color-mix(in srgb, var(--bew-content-solid) 64%, transparent);
   --bew-glass-hover: color-mix(in srgb, var(--bew-content-solid) 78%, transparent);
@@ -125,13 +126,14 @@
   --bew-lens-tint-control: rgb(18 22 32 / 16%);
   --bew-lens-tint-lens: rgb(255 255 255 / 10%);
   --bew-lens-tint-search: rgb(16 20 28 / 24%);
-  --bew-lens-tint-popover: rgb(14 18 26 / 34%);
+  --bew-lens-tint-popover: rgb(18 22 32 / 66%);
   --bew-lens-tint-modal: rgb(14 17 24 / 42%);
   --bew-lens-panel-tint: rgb(14 18 26 / 34%);
   --bew-glass-solid-fill: color-mix(in srgb, var(--bew-elevated-solid) 96%, transparent);
 
   --bew-filter-glass-1: blur(3.5px) saturate(185%) brightness(1.04);
   --bew-filter-glass-2: blur(5.5px) saturate(180%) brightness(1.03);
+  --bew-filter-glass-popover: blur(16px) saturate(175%) brightness(1.03);
   --bew-filter-glass-badge: blur(4px) saturate(155%);
   --bew-glass-text-shadow: 0 1px 3px rgb(0 0 0 / 48%);
 
@@ -168,7 +170,7 @@
     radial-gradient(ellipse at 90% 20%, rgb(113 83 177 / 16%), transparent 48%),
     radial-gradient(ellipse at 45% 95%, rgb(46 116 120 / 12%), transparent 50%);
 
-  --bew-glass-surface-bg: rgb(14 18 26 / 34%);
+  --bew-glass-surface-bg: rgb(18 22 32 / 66%);
   --bew-glass-surface-subtle-bg: rgb(255 255 255 / 6%);
   --bew-glass-card: color-mix(in srgb, var(--bew-elevated-solid) 58%, transparent);
   --bew-glass-hover: color-mix(in srgb, var(--bew-elevated-solid) 76%, transparent);
@@ -222,27 +224,30 @@
 :root.reduce-frosted-glass-blur:not(.disable-frosted-glass) {
   --bew-filter-glass-1: blur(1.5px) saturate(135%);
   --bew-filter-glass-2: blur(1.5px) saturate(135%);
+  --bew-filter-glass-popover: blur(4px) saturate(135%);
   --bew-filter-glass-badge: blur(1.5px) saturate(130%);
-  --bew-lens-tint-chrome: rgb(255 255 255 / 48%);
-  --bew-lens-tint-chrome-bottom: rgb(255 255 255 / 54%);
-  --bew-lens-tint-control: rgb(255 255 255 / 48%);
-  --bew-lens-tint-search: rgb(255 255 255 / 50%);
-  --bew-lens-tint-popover: rgb(255 255 255 / 52%);
-  --bew-lens-tint-modal: rgb(255 255 255 / 54%);
-  --bew-lens-panel-tint: rgb(255 255 255 / 50%);
-  --bew-glass-surface-bg: rgb(255 255 255 / 50%);
+  --bew-lens-tint-chrome: rgb(255 255 255 / 20%);
+  --bew-lens-tint-chrome-bottom: rgb(255 255 255 / 46%);
+  --bew-lens-tint-control: rgb(255 255 255 / 18%);
+  --bew-lens-tint-lens: rgb(255 255 255 / 20%);
+  --bew-lens-tint-search: rgb(255 255 255 / 24%);
+  --bew-lens-tint-popover: rgb(255 255 255 / 78%);
+  --bew-lens-tint-modal: rgb(255 255 255 / 52%);
+  --bew-lens-panel-tint: rgb(255 255 255 / 46%);
+  --bew-glass-surface-bg: rgb(255 255 255 / 78%);
 }
 
 :host(.dark.reduce-frosted-glass-blur:not(.disable-frosted-glass)),
 :root.dark.reduce-frosted-glass-blur:not(.disable-frosted-glass) {
+  --bew-filter-glass-popover: blur(4px) saturate(135%) brightness(1.02);
   --bew-lens-tint-chrome: rgb(16 20 28 / 48%);
   --bew-lens-tint-chrome-bottom: rgb(14 18 26 / 54%);
   --bew-lens-tint-control: rgb(18 22 32 / 48%);
   --bew-lens-tint-search: rgb(16 20 28 / 50%);
-  --bew-lens-tint-popover: rgb(14 18 26 / 52%);
+  --bew-lens-tint-popover: rgb(18 22 32 / 80%);
   --bew-lens-tint-modal: rgb(14 17 24 / 54%);
   --bew-lens-panel-tint: rgb(14 18 26 / 50%);
-  --bew-glass-surface-bg: rgb(14 18 26 / 52%);
+  --bew-glass-surface-bg: rgb(18 22 32 / 80%);
 }
 
 @mixin opaque-tokens {
@@ -257,6 +262,7 @@
   --bew-lens-panel-tint: var(--bew-glass-solid-fill);
   --bew-filter-glass-1: none;
   --bew-filter-glass-2: none;
+  --bew-filter-glass-popover: none;
   --bew-filter-glass-badge: none;
   --bew-glass-text-shadow: none;
   --bew-glass-rim-stops: transparent, transparent;
@@ -407,8 +413,8 @@
     pointer-events: none;
     background-color: var(--bew-glass-surface-bg);
     background-image: var(--bew-glass-sheen);
-    -webkit-backdrop-filter: var(--bew-filter-glass-1);
-    backdrop-filter: var(--bew-filter-glass-1);
+    -webkit-backdrop-filter: var(--bew-filter-glass-popover);
+    backdrop-filter: var(--bew-filter-glass-popover);
   }
 
   &::after {

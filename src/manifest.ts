@@ -1,3 +1,5 @@
+import process from 'node:process'
+
 import fs from 'fs-extra'
 import type { Manifest } from 'webextension-polyfill'
 
@@ -6,15 +8,17 @@ import { isDev, isFirefox, isSafari, port, r } from '../scripts/utils'
 
 export async function getManifest() {
   const pkg = await fs.readJSON(r('package.json')) as typeof PkgType
+  const isFirefoxUnlisted = isFirefox && process.env.FIREFOX_UNLISTED === 'true'
+  const displayName = isFirefoxUnlisted ? 'BewlyBewly (nikkkoni)' : (pkg.displayName || pkg.name)
 
   // update this file to update this manifest.json
   // can also be conditional based on your need
   const manifest: Manifest.WebExtensionManifest = {
     manifest_version: 3,
-    name: `${pkg.displayName || pkg.name}${isDev ? ' Dev' : ''}`,
+    name: `${displayName}${isDev ? ' Dev' : ''}`,
     version: pkg.version,
     description: pkg.description,
-    homepage_url: pkg.homepage,
+    homepage_url: isFirefoxUnlisted ? 'https://github.com/nikkkoni/BewlyBewly' : pkg.homepage,
     // action: {
     //   default_icon: './assets/icon-512.png',
     //   default_popup: './dist/popup/index.html',
@@ -124,11 +128,24 @@ export async function getManifest() {
     manifest.permissions?.push('webNavigation')
 
   if (isFirefox) {
-    manifest.browser_specific_settings = {
-      gecko: {
-        id: 'addon@bewlybewly.com',
-      },
-    }
+    const gecko = isFirefoxUnlisted
+      ? {
+          id: 'bewlybewly@nikkkoni.github.io',
+          strict_min_version: '140.0',
+          data_collection_permissions: {
+            required: [
+              'authenticationInfo',
+              'personallyIdentifyingInfo',
+              'browsingActivity',
+              'searchTerms',
+              'websiteActivity',
+              'websiteContent',
+            ],
+          },
+        }
+      : { id: 'addon@bewlybewly.com' }
+
+    manifest.browser_specific_settings = { gecko }
   }
 
   return manifest

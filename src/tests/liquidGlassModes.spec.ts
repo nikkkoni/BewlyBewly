@@ -249,7 +249,8 @@ describe('retained liquid glass renderers', () => {
     expect(glass().dataset.glassVariant).toBe('modal')
     expect(glass().classList.contains('is-active')).toBe(true)
     expect(glass().classList.contains('is-clear')).toBe(true)
-    expect(glass().style.getPropertyValue('--lens-filter')).toContain('brightness(1.1)')
+    expect(glass().style.getPropertyValue('--lens-filter')).toContain('saturate(1.76)')
+    expect(glass().style.getPropertyValue('--lens-filter')).not.toContain('brightness(')
     expect(glass().querySelectorAll('feDisplacementMap')).toHaveLength(3)
     expect(glass().querySelector('feDisplacementMap:nth-of-type(2)')?.getAttribute('scale')).toBe('48')
     expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('3.2')
@@ -351,6 +352,42 @@ describe('retained liquid glass renderers', () => {
     expect(glass().dataset.glassMode).toBe('refract')
   })
 
+  it('routes variant="popover" tier="micro" to frost fallback without -moz-element() on Firefox while keeping Chromium SVG frost', async () => {
+    await mountGlass({ variant: 'popover', tier: 'micro' })
+    expect(glass().dataset.glassVariant).toBe('popover')
+    expect(glass().dataset.glassTier).toBe('micro')
+    expect(glass().dataset.refraction).toBe('fallback')
+    expect(glass().dataset.glassMode).toBe('frost')
+    expect(glass().querySelector('.lens-scene, .lens-source')).toBeNull()
+    expect(acquireFirefoxLiveSlot).not.toHaveBeenCalled()
+    expect(observeFirefoxGlass).not.toHaveBeenCalled()
+
+    settings.value.firefoxPreferScrollSync = true
+    await settle()
+    expect(glass().dataset.refraction).toBe('fallback')
+    expect(glass().dataset.glassMode).toBe('frost')
+    expect(glass().querySelector('.lens-scene, .lens-source, feOffset')).toBeNull()
+    expect(acquireFirefoxLiveSlot).not.toHaveBeenCalled()
+    expect(observeFirefoxGlass).not.toHaveBeenCalled()
+
+    app!.unmount()
+    app = undefined
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Chrome/140.0')
+    vi.mocked(supportsFirefoxGlass).mockReturnValue(false)
+    const { props } = await mountGlass({ variant: 'popover', tier: 'micro' })
+    expect(glass().dataset.glassVariant).toBe('popover')
+    expect(glass().dataset.glassTier).toBe('micro')
+    expect(glass().dataset.refraction).toBe('svg')
+    expect(glass().dataset.glassMode).toBe('refract')
+    expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('10')
+
+    props.value.reduced = true
+    await settle()
+    expect(glass().dataset.refraction).toBe('svg')
+    expect(glass().querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toBe('5')
+    expect(observeFirefoxGlass).not.toHaveBeenCalled()
+  })
+
   it('falls back cleanly when a Firefox live slot is denied and toggles observation without leaks', async () => {
     vi.mocked(acquireFirefoxLiveSlot).mockImplementation((_root, _el, _priority, onGrantChange) => {
       slotGrantCallbacks.push(onGrantChange)
@@ -432,5 +469,34 @@ describe('retained liquid glass renderers', () => {
     window.dispatchEvent(new Event('pointerup'))
     await settle()
     expect(scales().map(v => Number(v.toFixed(3)))).toEqual([63, 56, 49])
+  })
+
+  it('omits clipping brightness lift in light mode while preserving dark-mode rest and active brightness', async () => {
+    // Firefox live mode in light theme omits brightness().
+    await mountGlass({ variant: 'chrome', active: false })
+    expect(glass().dataset.refraction).toBe('firefox')
+    expect(glass().style.getPropertyValue('--lens-filter')).toContain('saturate(1.35)')
+    expect(glass().style.getPropertyValue('--lens-filter')).not.toContain('brightness(')
+
+    app!.unmount()
+    app = undefined
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Chrome/140.0')
+    vi.mocked(supportsFirefoxGlass).mockReturnValue(false)
+    const { props } = await mountGlass({ variant: 'chrome', active: false })
+    expect(glass().dataset.refraction).toBe('svg')
+    expect(glass().style.getPropertyValue('--lens-filter')).toContain('saturate(1.88)')
+    expect(glass().style.getPropertyValue('--lens-filter')).not.toContain('brightness(')
+
+    props.value.active = true
+    await settle()
+    expect(glass().style.getPropertyValue('--lens-filter')).not.toContain('brightness(')
+
+    document.documentElement.classList.add('dark')
+    await settle()
+    expect(glass().style.getPropertyValue('--lens-filter')).toContain('brightness(1.09)')
+
+    props.value.active = false
+    await settle()
+    expect(glass().style.getPropertyValue('--lens-filter')).toContain('brightness(1.04)')
   })
 })
